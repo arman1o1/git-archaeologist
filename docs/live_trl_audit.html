@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>git-archaeologist · trl</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: #0e1626;
+    --surface-2: #131f35;
+    --border: #1e2d4a;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --green: #34d399;
+    --crit: #ff5c7c;
+    --high: #ff9f43;
+    --med: #4bcffa;
+    --low: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top right, #111c36 0%, var(--bg) 52%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+  .mock-banner {
+    background: rgba(255, 159, 67, 0.14);
+    border: 1px solid rgba(255, 159, 67, 0.45);
+    color: #ffd099;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+  .hero {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.10), rgba(129, 140, 248, 0.08));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+  }
+  .hero-top {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .brand { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+  h1 { margin: 6px 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+  .exec-summary { color: #cbd5e1; max-width: 880px; margin: 0; font-size: 15px; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .kpi {
+    background: rgba(7, 11, 20, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 22px;
+    margin-bottom: 22px;
+  }
+  .panel-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    margin-bottom: 16px;
+  }
+  h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .tag-pill {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--accent);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .filter-btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .filter-btn.active { background: var(--accent); color: #04101f; border-color: var(--accent); font-weight: 600; }
+  .finding-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--med);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .sev-critical { border-left-color: var(--crit); }
+  .sev-high { border-left-color: var(--high); }
+  .sev-medium { border-left-color: var(--med); }
+  .sev-low { border-left-color: var(--low); }
+  .finding-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .sev-badge-critical { background: rgba(255,92,124,0.18); color: #ff8aa1; }
+  .sev-badge-high { background: rgba(255,159,67,0.18); color: #ffbe7d; }
+  .sev-badge-medium { background: rgba(75,207,250,0.16); color: #7ce0ff; }
+  .sev-badge-low { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+  .cat-badge { background: rgba(129,140,248,0.16); color: #a5b4fc; }
+  .id-badge { background: rgba(15,23,42,0.8); color: var(--muted); font-family: monospace; }
+  .commit-span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .sha { background: #09101f; border: 1px solid var(--border); padding: 2px 7px; border-radius: 6px; color: #cbd5e1; }
+  .sha-break { border-color: rgba(255,92,124,0.45); color: #ff9db0; }
+  .finding-card h3 { margin: 4px 0 8px; font-size: 16.5px; }
+  .finding-summary { margin: 0 0 10px; color: #cbd5e1; font-size: 14px; }
+  .file-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .file-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: #09101f; color: var(--accent); border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+  .detail-box { background: rgba(7, 11, 20, 0.55); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .detail-box p { margin: 4px 0 0; color: #cbd5e1; }
+  .detail-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .detail-rag .detail-label { color: #ff9f43; }
+  .detail-fix .detail-label { color: var(--green); }
+  .lineage-svg { width: 100%; height: auto; display: block; background: rgba(7, 11, 20, 0.55); border-radius: 12px; border: 1px solid var(--border); }
+  .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .compare-card { background: rgba(7, 11, 20, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .compare-savant { border-color: rgba(52, 211, 153, 0.45); }
+  .compare-title { font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+  .meter-row { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .meter { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 5px; }
+  .meter-fill { height: 100%; border-radius: 999px; }
+  .fill-rag { background: linear-gradient(90deg, #ff5c7c, #ff9f43); }
+  .fill-savant { background: linear-gradient(90deg, #38bdf8, #34d399); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .pill-miss { background: rgba(255,92,124,0.18); color: #ff8aa1; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill-ok { background: rgba(52,211,153,0.16); color: #6ee7b7; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .timeline { border-left: 2px solid var(--border); padding-left: 16px; margin-left: 6px; }
+  .tl-item { position: relative; margin-bottom: 14px; }
+  .tl-dot { position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .tl-meta { font-size: 12px; color: var(--muted); }
+  .tl-phase { color: var(--accent-2); text-transform: uppercase; font-weight: 600; font-size: 11px; }
+  .tl-desc { font-size: 14px; margin-top: 2px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 600; }
+  pre { background: #050810; border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  
+  <header class="hero">
+    <div class="hero-top">
+      <div class="brand">git-archaeologist · Built with SubQ Savant 1.4 (4M Context)</div>
+      <span class="tag-pill">mode: audit · session: ga-8a9cca697111f912e7e52dcc</span>
+    </div>
+    <h1>trl <span style="color:#64748b;font-weight:400;font-size:18px;">@0ddb8f9d16</span></h1>
+    <p class="exec-summary">Audited the full trl snapshot at 0ddb8f9d16 plus the 397-commit chronological history. The highest-signal problems are not in the kernels but in the trainer layer: one guard added to AsyncGRPO was not added to its sibling AsyncDistillation, two experimental trainers ship byte-identical modules that must be fixed twice, and several &#x27;supported architecture&#x27; invariants live in hand-maintained allowlists that fail silently. Most of the recent history is a disciplined migration to transformers 5.23+ naming and to tiny-model-backed tests, which is working; the drift is at the edges where a fix lands in one file and not its twins.</p>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Single-Pass Context</div>
+        <div class="kpi-val">1.85M tok</div>
+        <div class="kpi-sub">282 files + 397 commits</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Prefix Cache Hit</div>
+        <div class="kpi-val" style="color:var(--green);">0.0%</div>
+        <div class="kpi-sub">0 cached @ $0.01/1M</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Savant Cost</div>
+        <div class="kpi-val">$0.1901</div>
+        <div class="kpi-sub">30.0x cheaper than dense 1M+</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Findings / Reasoning</div>
+        <div class="kpi-val">6</div>
+        <div class="kpi-sub">5.5K reasoning tok · 164.8s</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Temporal Invariant Lineage Graph</h2>
+      <span class="tag-pill">Origin Commit → Drift Commit → HEAD File</span>
+    </div>
+    <svg viewBox="0 0 960 472" class="lineage-svg" role="img" aria-label="Temporal invariant lineage graph">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+</marker>
+</defs>
+<text x="30" y="26" fill="#94a3b8" font-size="12" font-weight="600" letter-spacing="0.08em">ORIGIN COMMIT</text>
+<text x="330" y="26" fill="#94a3b8" font-size="12" font-weight="600" letter-spacing="0.08em">BREAKING / DRIFT COMMIT</text>
+<text x="640" y="26" fill="#94a3b8" font-size="12" font-weight="600" letter-spacing="0.08em">AFFECTED FILE(S) AT HEAD</text>
+<path d="M 220 76 C 265 76, 275 76, 322 76" stroke="#ff9f43" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 76 C 565 76, 580 76, 632 76" stroke="#ff9f43" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="58" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="74" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">eb5a93fd86</text>
+<text x="44" y="88" fill="#94a3b8" font-size="10">2026-11-12 · F1</text>
+<rect x="330" y="58" width="190" height="38" rx="8" fill="#111827" stroke="#ff9f43" stroke-width="1.5"/>
+<text x="344" y="74" fill="#ff9f43" font-family="monospace" font-size="12" font-weight="700">eb5a93fd86</text>
+<text x="344" y="88" fill="#94a3b8" font-size="10">2026-11-12 · missing_guard</text>
+<rect x="640" y="58" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="81" fill="#38bdf8" font-family="monospace" font-size="11.5">…ion/async_distillation_trainer.py</text>
+<path d="M 220 144 C 265 144, 275 144, 322 144" stroke="#ff9f43" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 144 C 565 144, 580 144, 632 144" stroke="#ff9f43" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="126" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="142" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">22a11ab9ef</text>
+<text x="44" y="156" fill="#94a3b8" font-size="10">2026-12-02 · F2</text>
+<rect x="330" y="126" width="190" height="38" rx="8" fill="#111827" stroke="#ff9f43" stroke-width="1.5"/>
+<text x="344" y="142" fill="#ff9f43" font-family="monospace" font-size="12" font-weight="700">22a11ab9ef</text>
+<text x="344" y="156" fill="#94a3b8" font-size="10">2026-12-02 · zombie_workaround</text>
+<rect x="640" y="126" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="149" fill="#38bdf8" font-family="monospace" font-size="11.5">…l/experimental/sdft/loss_utils.py</text>
+<path d="M 220 212 C 265 212, 275 212, 322 212" stroke="#4bcffa" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 212 C 565 212, 580 212, 632 212" stroke="#4bcffa" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="194" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="210" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">46200d1f47</text>
+<text x="44" y="224" fill="#94a3b8" font-size="10">2026-12-02 · F3</text>
+<rect x="330" y="194" width="190" height="38" rx="8" fill="#111827" stroke="#4bcffa" stroke-width="1.5"/>
+<text x="344" y="210" fill="#4bcffa" font-family="monospace" font-size="12" font-weight="700">46200d1f47</text>
+<text x="344" y="224" fill="#94a3b8" font-size="10">2026-12-02 · ghost_invariant</text>
+<rect x="640" y="194" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="217" fill="#38bdf8" font-family="monospace" font-size="11.5">trl/trainer/utils.py</text>
+<path d="M 220 280 C 265 280, 275 280, 322 280" stroke="#4bcffa" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 280 C 565 280, 580 280, 632 280" stroke="#4bcffa" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="262" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="278" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">d1d4d4f46c</text>
+<text x="44" y="292" fill="#94a3b8" font-size="10">2026-11-24 · F4</text>
+<rect x="330" y="262" width="190" height="38" rx="8" fill="#111827" stroke="#4bcffa" stroke-width="1.5"/>
+<text x="344" y="278" fill="#4bcffa" font-family="monospace" font-size="12" font-weight="700">d1d4d4f46c</text>
+<text x="344" y="292" fill="#94a3b8" font-size="10">2026-11-24 · zombie_workaround</text>
+<rect x="640" y="262" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="285" fill="#38bdf8" font-family="monospace" font-size="11.5">…on/server_distillation_trainer.py</text>
+<path d="M 220 348 C 265 348, 275 348, 322 348" stroke="#4bcffa" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 348 C 565 348, 580 348, 632 348" stroke="#4bcffa" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="330" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="346" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">8606</text>
+<text x="44" y="360" fill="#94a3b8" font-size="10">2026-11-27 · F5</text>
+<rect x="330" y="330" width="190" height="38" rx="8" fill="#111827" stroke="#4bcffa" stroke-width="1.5"/>
+<text x="344" y="346" fill="#4bcffa" font-family="monospace" font-size="12" font-weight="700">8606</text>
+<text x="344" y="360" fill="#94a3b8" font-size="10">2026-11-27 · silent_regression</text>
+<rect x="640" y="330" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="353" fill="#38bdf8" font-family="monospace" font-size="11.5">trl/trainer/sft_trainer.py</text>
+<path d="M 220 416 C 265 416, 275 416, 322 416" stroke="#4bcffa" stroke-width="2" fill="none" stroke-opacity="0.75" marker-end="url(#arrow)"/>
+<path d="M 520 416 C 565 416, 580 416, 632 416" stroke="#4bcffa" stroke-width="2" fill="none" stroke-dasharray="5 4" stroke-opacity="0.8" marker-end="url(#arrow)"/>
+<rect x="30" y="398" width="190" height="38" rx="8" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+<text x="44" y="414" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="700">ddfe022195</text>
+<text x="44" y="428" fill="#94a3b8" font-size="10">2026-11-23 · F6</text>
+<rect x="330" y="398" width="190" height="38" rx="8" fill="#111827" stroke="#4bcffa" stroke-width="1.5"/>
+<text x="344" y="414" fill="#4bcffa" font-family="monospace" font-size="12" font-weight="700">ddfe022195</text>
+<text x="344" y="428" fill="#94a3b8" font-size="10">2026-11-23 · silent_regression</text>
+<rect x="640" y="398" width="290" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+<text x="654" y="421" fill="#38bdf8" font-family="monospace" font-size="11.5">trl/chat_template_utils.py</text>
+</svg>
+  </section>
+
+  
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Empirical Proof: Standard BM25 RAG vs. SubQ Savant 4M Single-Pass</h2>
+            <span class="tag-pill">6/6 findings invisible to RAG</span>
+          </div>
+          <div class="compare-grid">
+            <div class="compare-card">
+              <div class="compare-title">Standard Chunked RAG (Okapi BM25, top-16)</div>
+              <div class="meter-row">
+                <span>HEAD File Coverage</span>
+                <span>4/282 (1.4%)</span>
+              </div>
+              <div class="meter"><div class="meter-fill fill-rag" style="width:1.4%"></div></div>
+              <div class="meter-row">
+                <span>Git Commit History Coverage</span>
+                <span>8/397 (2.0%)</span>
+              </div>
+              <div class="meter"><div class="meter-fill fill-rag" style="width:2.0%"></div></div>
+            </div>
+            <div class="compare-card compare-savant">
+              <div class="compare-title">SubQ Savant 1.4 (Single-Pass 4M Context)</div>
+              <div class="meter-row">
+                <span>HEAD File Coverage</span>
+                <span>282/282 (100.0%)</span>
+              </div>
+              <div class="meter"><div class="meter-fill fill-savant" style="width:100%"></div></div>
+              <div class="meter-row">
+                <span>Git Commit History Coverage</span>
+                <span>397/397 (100.0%)</span>
+              </div>
+              <div class="meter"><div class="meter-fill fill-savant" style="width:100%"></div></div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Finding</th>
+                  <th>Origin SHA Seen?</th>
+                  <th>Breaking SHA Seen?</th>
+                  <th>Files Seen</th>
+                  <th>RAG Verdict</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>F1</code></td><td>remove_unused_columns guard added to AsyncGRPO only, while AsyncDistillation lost the override it replaces</td><td>✗</td><td>✗</td><td>0/1</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr><tr><td><code>F2</code></td><td>sdft/ and sdpo/ ship duplicated loss_utils.py and teacher_sync.py modules</td><td>✗</td><td>✗</td><td>0/4</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr><tr><td><code>F3</code></td><td>compute_flops_per_token&#x27;s model_type allowlist is a ghost invariant: MFU silently disappears for supported models</td><td>✗</td><td>✗</td><td>0/1</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr><tr><td><code>F4</code></td><td>ServerDistillationTrainer duplicates the base&#x27;s JSD helpers, which the base already migrated away from</td><td>✗</td><td>✗</td><td>0/2</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr><tr><td><code>F5</code></td><td>End-of-turn stop-token plumbing is copy-pasted into 10+ trainers with divergent guards</td><td>✗</td><td>✗</td><td>0/8</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr><tr><td><code>F6</code></td><td>Chat-template identity matching by exact text keeps accumulating snapshots and a linear if-chain</td><td>✗</td><td>✗</td><td>1/2</td><td><span class="pill-miss">MISSED BY RAG</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Forensic Findings (6)</h2>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterFindings('all', this)">All</button>
+      <button class="filter-btn" onclick="filterFindings('critical', this)">Critical</button>
+      <button class="filter-btn" onclick="filterFindings('high', this)">High</button>
+      <button class="filter-btn" onclick="filterFindings('medium', this)">Medium</button>
+      <button class="filter-btn" onclick="filterFindings('ghost_invariant', this)">Ghost Invariant</button>
+      <button class="filter-btn" onclick="filterFindings('missing_guard', this)">Missing Guard</button>
+    </div>
+    <div id="findings-list">
+      
+            <article class="finding-card sev-high" data-sev="high" data-cat="missing_guard">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-high">HIGH</span>
+                  <span class="badge cat-badge">missing guard</span>
+                  <span class="badge id-badge">F1</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">eb5a93fd86f3eb76c195d0c37521671a44a26ddb</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">eb5a93fd86f3eb76c195d0c37521671a44a26ddb</span>
+                </div>
+              </div>
+              <h3>remove_unused_columns guard added to AsyncGRPO only, while AsyncDistillation lost the override it replaces</h3>
+              <p class="finding-summary">AsyncDistillation lost its signature-columns override in the same commit that removed AsyncGRPO&#x27;s, but only AsyncGRPO got the config guard that forces remove_unused_columns=False.</p>
+              <div class="file-row"><span class="file-chip">trl/experimental/async_distillation/async_distillation_trainer.py</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>Commit eb5a93fd (&#x27;Default AsyncGRPO&#x27;s remove_unused_columns to False and refuse True (#8281)&#x27;) removed the custom _set_signature_columns_if_needed override from BOTH trl/experimental/async_grpo/async_grpo_trainer.py and trl/experimental/async_distillation/async_distillation_trainer.py (18 lines removed there), but it only added the compensating guard to AsyncGRPO: trl/experimental/async_grpo/async_grpo_config.py now declares remove_unused_columns defaulting to False with &#x27;Must be False for AsyncGRPO&#x27; and raises ValueError in __post_init__. AsyncDistillationConfig (trl/experimental/async_distillation/async_distillation_config.py) has no such field override or check, so it inherits TrainingArguments&#x27; default remove_unused_columns=True. With the override gone, Trainer filters the dataset to the model forward&#x27;s signature columns before DataCollatorForRollout ever sees the &#x27;prompt&#x27; column it tokenizes.</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>It requires reading one diff hunk in a trainer file next to a config file in a different package, and knowing that TrainingArguments defaults remove_unused_columns to True. The failure is a column silently missing at collate time, not an exception in the changed lines, so neither file alone looks wrong.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Add the same remove_unused_columns: bool = field(default=False, ...) override and the __post_init__ refusal to AsyncDistillationConfig (or set self.remove_unused_columns = False in AsyncDistillationTrainer.__init__ with a comment), and add a test mirroring test_remove_unused_columns_raises in tests/test_async_grpo_trainer.py.</p>
+                </div>
+              </div>
+            </article>
+            
+            <article class="finding-card sev-high" data-sev="high" data-cat="zombie_workaround">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-high">HIGH</span>
+                  <span class="badge cat-badge">zombie workaround</span>
+                  <span class="badge id-badge">F2</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">22a11ab9efb415e83d3fc8b99b7461b3665f72f3</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">22a11ab9efb415e83d3fc8b99b7461b3665f72f3</span>
+                </div>
+              </div>
+              <h3>sdft/ and sdpo/ ship duplicated loss_utils.py and teacher_sync.py modules</h3>
+              <p class="finding-summary">SDPO and SDFT each carry their own byte-identical loss_utils.py and teacher_utils.py (teacher_sync.py), so every fix must be applied twice and they will silently diverge.</p>
+              <div class="file-row"><span class="file-chip">trl/experimental/sdft/loss_utils.py</span><span class="file-chip">trl/experimental/sdpo/loss_utils.py</span><span class="file-chip">trl/experimental/sdft/teacher_sync.py</span><span class="file-chip">trl/experimental/sdpo/teacher_sync.py</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>In the snapshot, trl/experimental/sdft/loss_utils.py and trl/experimental/sdpo/loss_utils.py are byte-identical (135 lines: compute_divergence, add_tail_bucket, apply_importance_sampling_clipping, compute_topk/full/sampled_token_self_distillation_loss), and trl/experimental/sdft/teacher_sync.py and trl/experimental/sdpo/teacher_sync.py are byte-identical (175 lines: is_pure_lora_training, SyncTeacherModelCallback, PEFTAdapterEMACallback). Commit 22a11ab9 (&#x27;Fix SDPO and SDFT PEFT EMA initialization and synchronization under ZeRO-3 (#6829)&#x27;) had to rewrite the same ZeRO-3 GatheredParameters logic in both copies, and 2f3c3afa repeated the same fix in both attention branches.</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>Each file reads as correct on its own, and a diff of a fix touches only one of them at a time (e.g. the ZeRO-3 sync in #6829). Only comparing the two packages side by side over the whole tree shows they are the same code twice.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Move the shared code to trl/experimental/self_distillation/{loss_utils,teacher_sync}.py and import it from both packages; keep only the trainer-specific glue in sdpo/ and sdft/.</p>
+                </div>
+              </div>
+            </article>
+            
+            <article class="finding-card sev-medium" data-sev="medium" data-cat="ghost_invariant">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-medium">MEDIUM</span>
+                  <span class="badge cat-badge">ghost invariant</span>
+                  <span class="badge id-badge">F3</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">46200d1f4701b4ef13ff7d7be414ebec6975f553</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">46200d1f4701b4ef13ff7d7be414ebec6975f553</span>
+                </div>
+              </div>
+              <h3>compute_flops_per_token&#x27;s model_type allowlist is a ghost invariant: MFU silently disappears for supported models</h3>
+              <p class="finding-summary">_FLOPS_PER_TOKEN_MODEL_TYPES gates compute_flops_per_token by model_type; the list has been extended one architecture at a time, so a supported model that is not listed silently loses its MFU metric.</p>
+              <div class="file-row"><span class="file-chip">trl/trainer/utils.py</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>compute_flops_per_token (trl/trainer/utils.py, ~line 1876) returns None unless config.model_type is in _FLOPS_PER_TOKEN_MODEL_TYPES, a hand-maintained tuple. The function was rewritten to count weights from the model itself in 46200d1f, which removed the structural reason for an allowlist (only the attention term still depends on model_type), yet each supported architecture still had to be appended one at a time: 744cb2b1 added deepseek_v3 (MLA), e732d7dd added gemma2/mistral/phi3/gpt_oss/beam, 4c3b1ac7 added lfm2/nemotron_h/qwen3_5_text/qwen3_5_moe_text. A model that trains fine but is not listed silently logs no perf/fwd_bwd_mfu (the AsyncGRPO/AsyncDistillation docs state MFU is &#x27;omitted&#x27; then).</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>The allowlist is 25 lines in the middle of a 2000-line utility file, and each commit that adds an entry looks like an unrelated feature (&#x27;Support multi-head latent attention&#x27;). No test fails when an architecture is missing: the trainer just logs one metric less.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Derive support from structure: check that config exposes attention layers (layer_types or num_attention_heads/head_dim) instead of a model_type allowlist, and log a debug line naming the unsupported model_type when returning None, so the gap is visible. At minimum, test that every model in the trainer test matrix either returns a number or is listed with a reason.</p>
+                </div>
+              </div>
+            </article>
+            
+            <article class="finding-card sev-medium" data-sev="medium" data-cat="zombie_workaround">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-medium">MEDIUM</span>
+                  <span class="badge cat-badge">zombie workaround</span>
+                  <span class="badge id-badge">F4</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">d1d4d4f46cbccd731113e1cd10fddcb7e315e75d</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">d1d4d4f46cbccd731113e1cd10fddcb7e315e75d</span>
+                </div>
+              </div>
+              <h3>ServerDistillationTrainer duplicates the base&#x27;s JSD helpers, which the base already migrated away from</h3>
+              <p class="finding-summary">ServerDistillationTrainer keeps a private copy of the divergence helpers because the base trainer migrated to a chunked loss, and the comment says it will be re-pointed &#x27;later&#x27;. The copy has already missed base fixes.</p>
+              <div class="file-row"><span class="file-chip">trl/experimental/server_distillation/server_distillation_trainer.py</span><span class="file-chip">trl/trainer/distillation_trainer.py</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>trl/experimental/server_distillation/server_distillation_trainer.py (lines 25-160 at HEAD) re-implements _jsd_divergence, _add_tail_bucket and _reduce_divergence_loss with the comment: &#x27;Self-contained copy of the base trainer&#x27;s _jsd_divergence ... The base deletes these while migrating to the chunked loss, but this quarantined server path still depends on them; it is re-pointed at the stable base wholesale later (issue #6449).&#x27; Since then DistillationTrainer gained a chunked loss (_chunked_divergence_loss) plus vocab_size/logit-scale fixes (e.g. ac4d8de8 for Inkling), while the server copy kept the older formula.</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>The duplication is announced by a comment rather than a test, and the base&#x27;s helpers no longer exist under the old names, so a search for _jsd_divergence finds the copy and looks canonical. Only comparing the two implementations (and the base&#x27;s newer chunked path) shows the drift.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Import the shared helpers from trl.kernels.chunked_divergence (or a small trl/trainer/_divergence.py) instead of keeping a private copy, and add a parity test between the server path&#x27;s loss and DistillationTrainer&#x27;s on identical inputs.</p>
+                </div>
+              </div>
+            </article>
+            
+            <article class="finding-card sev-medium" data-sev="medium" data-cat="silent_regression">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-medium">MEDIUM</span>
+                  <span class="badge cat-badge">silent regression</span>
+                  <span class="badge id-badge">F5</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">8606</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">8606</span>
+                </div>
+              </div>
+              <h3>End-of-turn stop-token plumbing is copy-pasted into 10+ trainers with divergent guards</h3>
+              <p class="finding-summary">Ten trainers now repeat the same end-of-turn stop-token block with different guards (some skip on non-conversational data, some pass chat_template, some don&#x27;t), so a new trainer or dataset format silently misses the stop token.</p>
+              <div class="file-row"><span class="file-chip">trl/trainer/sft_trainer.py</span><span class="file-chip">trl/trainer/distillation_trainer.py</span><span class="file-chip">trl/trainer/grpo_trainer.py</span><span class="file-chip">trl/trainer/rloo_trainer.py</span><span class="file-chip">trl/trainer/async_grpo_trainer.py</span><span class="file-chip">trl/experimental/online_dpo/online_dpo_trainer.py</span><span class="file-chip">trl/experimental/sdpo/sdpo_trainer.py</span><span class="file-chip">trl/experimental/sdft/sdft_trainer.py</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>The &#x27;add the chat template&#x27;s end-of-turn token to eos_token_id&#x27; block was copy-pasted into each trainer by 8606/#8606 (&#x27;Stop GRPO, RLOO, distillation and async GRPO on the chat template&#x27;s end-of-turn token&#x27;) and 8607 for the experimental ones, with different guards: SFTTrainer checks (is_conversational or is_conversational_from_value) and (self.chat_template or processing_class.chat_template) and passes chat_template=... to get_chat_template_end_of_turn_token_id; DistillationTrainer checks &#x27;train_dataset is not None and is_conversational(...)&#x27;; AsyncGRPOTrainer checks is_conversational(next(iter(train_dataset))) with no None guard and no chat_template argument; OnlineDPO/SDPO/SDFT each repeat a variant. A new trainer (or a new dataset format) added later silently misses the stop token, which is exactly the bug #8564/#8566.</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>Each trainer&#x27;s eight-line block looks locally correct, and the divergence is in small guard differences across eight files in two packages. No single file shows the asymmetry; only listing every trainer that touches eos_token_id does.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Move the logic to one helper in trl/chat_template_utils.py (e.g. add_chat_template_stop_token(model, processing_class, dataset_sample, chat_template=None)) and call it from _BaseTrainer.__init__ or from each trainer with a single line. Add a test parametrized over every trainer class asserting eos_token_id contains the template&#x27;s end-of-turn token.</p>
+                </div>
+              </div>
+            </article>
+            
+            <article class="finding-card sev-medium" data-sev="medium" data-cat="silent_regression">
+              <div class="finding-head">
+                <div class="badges">
+                  <span class="badge sev-badge-medium">MEDIUM</span>
+                  <span class="badge cat-badge">silent regression</span>
+                  <span class="badge id-badge">F6</span>
+                </div>
+                <div class="commit-span">
+                  <span class="sha">ddfe0221954a49cff1dd1a188ba44315a6a729c3</span>
+                  <span class="arrow">→</span>
+                  <span class="sha sha-break">ddfe0221954a49cff1dd1a188ba44315a6a729c3</span>
+                </div>
+              </div>
+              <h3>Chat-template identity matching by exact text keeps accumulating snapshots and a linear if-chain</h3>
+              <p class="finding-summary">Model recognition is exact-text matching against hundreds of near-duplicate Jinja snapshots, with a hand-written if-chain. A single trailing newline or dev version already broke it twice.</p>
+              <div class="file-row"><span class="file-chip">trl/chat_template_utils.py</span><span class="file-chip">trl/chat_templates/</span></div>
+              <div class="detail-grid">
+                <div class="detail-box">
+                  <div class="detail-label">Cross-Temporal Evidence</div>
+                  <p>get_training_chat_template (trl/chat_template_utils.py lines ~1681-2072 at HEAD) is a linear chain of &#x27;if chat_template == &lt;module-level constant&gt;: return &lt;training constant&gt;&#x27; over several hundred stored .jinja snapshots, matched by exact text. The repository added a new snapshot and a new branch for almost every revision: gemma4 v2..v10, glm5_3 and glm5_3_flash v2/v3, mistral v2/v3, qwen2_5 v2, smolvlm v2, deepseekv3 v2..v6, laguna v2..v4, plus matching *_training.jinja files. ddfe0221 had to add _STORED_CHAT_TEMPLATES normalization (&#x27;keyed without the single trailing newline that Jinja drops when rendering (#8502)&#x27;) because a re-upload that only changed a trailing newline stopped being recognized, and 511f0dfb then removed &#x27;.dev0&#x27; from version checks because a dev build matched no tag. A template that is not matched falls through to supports_tool_calling/is_chat_template_prefix_preserving and raises ValueError if patching is needed.</p>
+                </div>
+                <div class="detail-box detail-rag">
+                  <div class="detail-label">Why Chunked RAG Misses This</div>
+                  <p>Each snapshot and each branch is added in its own small PR that fixes one model, and the failure mode of an unmatched template is a generic ValueError far from the added lines. Seeing the pattern requires counting the branches and the .jinja files across the whole repository at once.</p>
+                </div>
+                <div class="detail-box detail-fix">
+                  <div class="detail-label">Recommended Fix</div>
+                  <p>Store the mapping as data (a manifest with normalized-hash -&gt; template pair) instead of Python branches, match on a normalized form (strip trailing whitespace) from the start, and add a test that every .jinja in trl/chat_templates is referenced by the manifest (the coverage test added in 6bb44dd3 is a good start but only covers test usage).</p>
+                </div>
+              </div>
+            </article>
+            
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Architectural Evolution Timeline</h2>
+    </div>
+    <div class="timeline">
+      
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>7f152c0d</code> · 2026-11-18 · <span class="tl-phase">dependency_floor_cleanup</span></div>
+              <div class="tl-desc">Raised the PEFT floor to 0.18.0 and deleted _patch_transformers_hybrid_cache (103 lines) from trl/_compat.py, and the import-time patch hook from tests/conftest.py.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>23b93794</code> · 2026-11-13 · <span class="tl-phase">api_promotion</span></div>
+              <div class="tl-desc">Moved AsyncGRPOTrainer/AsyncGRPOConfig from trl.experimental.async_grpo to trl.trainer and the top-level trl namespace, the first async trainer promoted to the stable API.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>536da62e</code> · 2026-11-12 · <span class="tl-phase">module_consolidation</span></div>
+              <div class="tl-desc">Inlined the AsyncGRPO rollout worker and packing into async_grpo_trainer.py and moved the vLLM client and weight transfer to trl.generation, collapsing four experimental modules into one stable-shaped module.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>41487835</code> · 2026-11-16 · <span class="tl-phase">upstream_rename</span></div>
+              <div class="tl-desc">Followed transformers 5.23&#x27;s rename of gradient checkpointing to activation checkpointing across _BaseConfig and every trainer, including mirroring gradient_checkpointing_kwargs into activation_checkpointing_kwargs.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>d1d4d4f4</code> · 2026-11-24 · <span class="tl-phase">feature</span></div>
+              <div class="tl-desc">Implemented multi-teacher on-policy distillation (MOPD) in DistillationTrainer: teacher_model as a mapping, per-row teacher_id routing, per-teacher metrics and per-teacher init kwargs.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>86588ad5</code> · 2026-12-02 · <span class="tl-phase">distributed_bugfix</span></div>
+              <div class="tl-desc">Fixed multi-process tool loops with the vLLM server and tensor-parallel colocate in GRPO and distillation by slicing gathered generations with per-rank counts instead of assuming equal prompt counts.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>480dde90</code> · 2026-11-13 · <span class="tl-phase">release</span></div>
+              <div class="tl-desc">Released v1.18, the first release after AsyncGRPO was promoted to the stable API.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>39c749ed</code> · 2026-11-25 · <span class="tl-phase">release</span></div>
+              <div class="tl-desc">Released v1.19, after the MOPM/distillation and asynchronous-trainer work of November.</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>dd872e1b</code> · 2026-12-09 · <span class="tl-phase">release</span></div>
+              <div class="tl-desc">Released v1.20, dropping the experimental A2PO trainer (3e9d50b5) and adding vLLM 0.35 support (e732d7dd range).</div>
+            </div>
+            
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-meta"><code>0ddb8f9d</code> · 2026-12-12 · <span class="tl-phase">kernel_correctness</span></div>
+              <div class="tl-desc">HEAD: added trl/kernels/utils.py device_ctx and wrapped every Triton launch in the logprob/divergence/tree kernels with the CUDA device context, so kernels launch on the device of their inputs under multi-GPU data parallel.</div>
+            </div>
+            
+    </div>
+    <details>
+      <summary>Inspect SubQ Savant Reasoning Trace</summary>
+      <pre>rt1.0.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</pre>
+    </details>
+    <details>
+      <summary>Inspect Raw Structured JSON Report</summary>
+      <pre>{
+  &quot;mode&quot;: &quot;audit&quot;,
+  &quot;query&quot;: &quot;ghost invariants missing guards regressions&quot;,
+  &quot;repo_summary&quot;: {
+    &quot;repo_name&quot;: &quot;trl&quot;,
+    &quot;head_sha&quot;: &quot;0ddb8f9d162c18faf0ac8de3960bccd916e7c758&quot;,
+    &quot;branch&quot;: &quot;main&quot;,
+    &quot;session_id&quot;: &quot;ga-8a9cca697111f912e7e52dcc&quot;,
+    &quot;token_budget&quot;: 1800000,
+    &quot;total_files_in_repo&quot;: 346,
+    &quot;included_files_count&quot;: 282,
+    &quot;skipped_files&quot;: 64,
+    &quot;total_commits_available&quot;: 4524,
+    &quot;included_commits_count&quot;: 397,
+    &quot;snapshot_tokens&quot;: 899927,
+    &quot;history_tokens&quot;: 897100,
+    &quot;total_est_tokens&quot;: 1797001
+  },
+  &quot;executive_summary&quot;: &quot;Audited the full trl snapshot at 0ddb8f9d16 plus the 397-commit chronological history. The highest-signal problems are not in the kernels but in the trainer layer: one guard added to AsyncGRPO was not added to its sibling AsyncDistillation, two experimental trainers ship byte-identical modules that must be fixed twice, and several &#x27;supported architecture&#x27; invariants live in hand-maintained allowlists that fail silently. Most of the recent history is a disciplined migration to transformers 5.23+ naming and to tiny-model-backed tests, which is working; the drift is at the edges where a fix lands in one file and not its twins.&quot;,
+  &quot;findings&quot;: [
+    {
+      &quot;id&quot;: &quot;F1&quot;,
+      &quot;category&quot;: &quot;missing_guard&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;title&quot;: &quot;remove_unused_columns guard added to AsyncGRPO only, while AsyncDistillation lost the override it replaces&quot;,
+      &quot;summary&quot;: &quot;AsyncDistillation lost its signature-columns override in the same commit that removed AsyncGRPO&#x27;s, but only AsyncGRPO got the config guard that forces remove_unused_columns=False.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/experimental/async_distillation/async_distillation_trainer.py&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;eb5a93fd86f3eb76c195d0c37521671a44a26ddb&quot;,
+      &quot;origin_date&quot;: &quot;2026-11-12&quot;,
+      &quot;breaking_commit&quot;: &quot;eb5a93fd86f3eb76c195d0c37521671a44a26ddb&quot;,
+      &quot;breaking_date&quot;: &quot;2026-11-12&quot;,
+      &quot;evidence&quot;: &quot;Commit eb5a93fd (&#x27;Default AsyncGRPO&#x27;s remove_unused_columns to False and refuse True (#8281)&#x27;) removed the custom _set_signature_columns_if_needed override from BOTH trl/experimental/async_grpo/async_grpo_trainer.py and trl/experimental/async_distillation/async_distillation_trainer.py (18 lines removed there), but it only added the compensating guard to AsyncGRPO: trl/experimental/async_grpo/async_grpo_config.py now declares remove_unused_columns defaulting to False with &#x27;Must be False for AsyncGRPO&#x27; and raises ValueError in __post_init__. AsyncDistillationConfig (trl/experimental/async_distillation/async_distillation_config.py) has no such field override or check, so it inherits TrainingArguments&#x27; default remove_unused_columns=True. With the override gone, Trainer filters the dataset to the model forward&#x27;s signature columns before DataCollatorForRollout ever sees the &#x27;prompt&#x27; column it tokenizes.&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;It requires reading one diff hunk in a trainer file next to a config file in a different package, and knowing that TrainingArguments defaults remove_unused_columns to True. The failure is a column silently missing at collate time, not an exception in the changed lines, so neither file alone looks wrong.&quot;,
+      &quot;recommended_fix&quot;: &quot;Add the same remove_unused_columns: bool = field(default=False, ...) override and the __post_init__ refusal to AsyncDistillationConfig (or set self.remove_unused_columns = False in AsyncDistillationTrainer.__init__ with a comment), and add a test mirroring test_remove_unused_columns_raises in tests/test_async_grpo_trainer.py.&quot;
+    },
+    {
+      &quot;id&quot;: &quot;F2&quot;,
+      &quot;category&quot;: &quot;zombie_workaround&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;title&quot;: &quot;sdft/ and sdpo/ ship duplicated loss_utils.py and teacher_sync.py modules&quot;,
+      &quot;summary&quot;: &quot;SDPO and SDFT each carry their own byte-identical loss_utils.py and teacher_utils.py (teacher_sync.py), so every fix must be applied twice and they will silently diverge.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/experimental/sdft/loss_utils.py&quot;,
+        &quot;trl/experimental/sdpo/loss_utils.py&quot;,
+        &quot;trl/experimental/sdft/teacher_sync.py&quot;,
+        &quot;trl/experimental/sdpo/teacher_sync.py&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;22a11ab9efb415e83d3fc8b99b7461b3665f72f3&quot;,
+      &quot;origin_date&quot;: &quot;2026-12-02&quot;,
+      &quot;breaking_commit&quot;: &quot;22a11ab9efb415e83d3fc8b99b7461b3665f72f3&quot;,
+      &quot;breaking_date&quot;: &quot;2026-12-02&quot;,
+      &quot;evidence&quot;: &quot;In the snapshot, trl/experimental/sdft/loss_utils.py and trl/experimental/sdpo/loss_utils.py are byte-identical (135 lines: compute_divergence, add_tail_bucket, apply_importance_sampling_clipping, compute_topk/full/sampled_token_self_distillation_loss), and trl/experimental/sdft/teacher_sync.py and trl/experimental/sdpo/teacher_sync.py are byte-identical (175 lines: is_pure_lora_training, SyncTeacherModelCallback, PEFTAdapterEMACallback). Commit 22a11ab9 (&#x27;Fix SDPO and SDFT PEFT EMA initialization and synchronization under ZeRO-3 (#6829)&#x27;) had to rewrite the same ZeRO-3 GatheredParameters logic in both copies, and 2f3c3afa repeated the same fix in both attention branches.&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;Each file reads as correct on its own, and a diff of a fix touches only one of them at a time (e.g. the ZeRO-3 sync in #6829). Only comparing the two packages side by side over the whole tree shows they are the same code twice.&quot;,
+      &quot;recommended_fix&quot;: &quot;Move the shared code to trl/experimental/self_distillation/{loss_utils,teacher_sync}.py and import it from both packages; keep only the trainer-specific glue in sdpo/ and sdft/.&quot;
+    },
+    {
+      &quot;id&quot;: &quot;F3&quot;,
+      &quot;category&quot;: &quot;ghost_invariant&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;title&quot;: &quot;compute_flops_per_token&#x27;s model_type allowlist is a ghost invariant: MFU silently disappears for supported models&quot;,
+      &quot;summary&quot;: &quot;_FLOPS_PER_TOKEN_MODEL_TYPES gates compute_flops_per_token by model_type; the list has been extended one architecture at a time, so a supported model that is not listed silently loses its MFU metric.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/trainer/utils.py&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;46200d1f4701b4ef13ff7d7be414ebec6975f553&quot;,
+      &quot;origin_date&quot;: &quot;2026-12-02&quot;,
+      &quot;breaking_commit&quot;: &quot;46200d1f4701b4ef13ff7d7be414ebec6975f553&quot;,
+      &quot;breaking_date&quot;: &quot;2026-12-02&quot;,
+      &quot;evidence&quot;: &quot;compute_flops_per_token (trl/trainer/utils.py, ~line 1876) returns None unless config.model_type is in _FLOPS_PER_TOKEN_MODEL_TYPES, a hand-maintained tuple. The function was rewritten to count weights from the model itself in 46200d1f, which removed the structural reason for an allowlist (only the attention term still depends on model_type), yet each supported architecture still had to be appended one at a time: 744cb2b1 added deepseek_v3 (MLA), e732d7dd added gemma2/mistral/phi3/gpt_oss/beam, 4c3b1ac7 added lfm2/nemotron_h/qwen3_5_text/qwen3_5_moe_text. A model that trains fine but is not listed silently logs no perf/fwd_bwd_mfu (the AsyncGRPO/AsyncDistillation docs state MFU is &#x27;omitted&#x27; then).&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;The allowlist is 25 lines in the middle of a 2000-line utility file, and each commit that adds an entry looks like an unrelated feature (&#x27;Support multi-head latent attention&#x27;). No test fails when an architecture is missing: the trainer just logs one metric less.&quot;,
+      &quot;recommended_fix&quot;: &quot;Derive support from structure: check that config exposes attention layers (layer_types or num_attention_heads/head_dim) instead of a model_type allowlist, and log a debug line naming the unsupported model_type when returning None, so the gap is visible. At minimum, test that every model in the trainer test matrix either returns a number or is listed with a reason.&quot;
+    },
+    {
+      &quot;id&quot;: &quot;F4&quot;,
+      &quot;category&quot;: &quot;zombie_workaround&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;title&quot;: &quot;ServerDistillationTrainer duplicates the base&#x27;s JSD helpers, which the base already migrated away from&quot;,
+      &quot;summary&quot;: &quot;ServerDistillationTrainer keeps a private copy of the divergence helpers because the base trainer migrated to a chunked loss, and the comment says it will be re-pointed &#x27;later&#x27;. The copy has already missed base fixes.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/experimental/server_distillation/server_distillation_trainer.py&quot;,
+        &quot;trl/trainer/distillation_trainer.py&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;d1d4d4f46cbccd731113e1cd10fddcb7e315e75d&quot;,
+      &quot;origin_date&quot;: &quot;2026-11-24&quot;,
+      &quot;breaking_commit&quot;: &quot;d1d4d4f46cbccd731113e1cd10fddcb7e315e75d&quot;,
+      &quot;breaking_date&quot;: &quot;2026-11-24&quot;,
+      &quot;evidence&quot;: &quot;trl/experimental/server_distillation/server_distillation_trainer.py (lines 25-160 at HEAD) re-implements _jsd_divergence, _add_tail_bucket and _reduce_divergence_loss with the comment: &#x27;Self-contained copy of the base trainer&#x27;s _jsd_divergence ... The base deletes these while migrating to the chunked loss, but this quarantined server path still depends on them; it is re-pointed at the stable base wholesale later (issue #6449).&#x27; Since then DistillationTrainer gained a chunked loss (_chunked_divergence_loss) plus vocab_size/logit-scale fixes (e.g. ac4d8de8 for Inkling), while the server copy kept the older formula.&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;The duplication is announced by a comment rather than a test, and the base&#x27;s helpers no longer exist under the old names, so a search for _jsd_divergence finds the copy and looks canonical. Only comparing the two implementations (and the base&#x27;s newer chunked path) shows the drift.&quot;,
+      &quot;recommended_fix&quot;: &quot;Import the shared helpers from trl.kernels.chunked_divergence (or a small trl/trainer/_divergence.py) instead of keeping a private copy, and add a parity test between the server path&#x27;s loss and DistillationTrainer&#x27;s on identical inputs.&quot;
+    },
+    {
+      &quot;id&quot;: &quot;F5&quot;,
+      &quot;category&quot;: &quot;silent_regression&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;title&quot;: &quot;End-of-turn stop-token plumbing is copy-pasted into 10+ trainers with divergent guards&quot;,
+      &quot;summary&quot;: &quot;Ten trainers now repeat the same end-of-turn stop-token block with different guards (some skip on non-conversational data, some pass chat_template, some don&#x27;t), so a new trainer or dataset format silently misses the stop token.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/trainer/sft_trainer.py&quot;,
+        &quot;trl/trainer/distillation_trainer.py&quot;,
+        &quot;trl/trainer/grpo_trainer.py&quot;,
+        &quot;trl/trainer/rloo_trainer.py&quot;,
+        &quot;trl/trainer/async_grpo_trainer.py&quot;,
+        &quot;trl/experimental/online_dpo/online_dpo_trainer.py&quot;,
+        &quot;trl/experimental/sdpo/sdpo_trainer.py&quot;,
+        &quot;trl/experimental/sdft/sdft_trainer.py&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;8606&quot;,
+      &quot;origin_date&quot;: &quot;2026-11-27&quot;,
+      &quot;breaking_commit&quot;: &quot;8606&quot;,
+      &quot;breaking_date&quot;: &quot;2026-11-27&quot;,
+      &quot;evidence&quot;: &quot;The &#x27;add the chat template&#x27;s end-of-turn token to eos_token_id&#x27; block was copy-pasted into each trainer by 8606/#8606 (&#x27;Stop GRPO, RLOO, distillation and async GRPO on the chat template&#x27;s end-of-turn token&#x27;) and 8607 for the experimental ones, with different guards: SFTTrainer checks (is_conversational or is_conversational_from_value) and (self.chat_template or processing_class.chat_template) and passes chat_template=... to get_chat_template_end_of_turn_token_id; DistillationTrainer checks &#x27;train_dataset is not None and is_conversational(...)&#x27;; AsyncGRPOTrainer checks is_conversational(next(iter(train_dataset))) with no None guard and no chat_template argument; OnlineDPO/SDPO/SDFT each repeat a variant. A new trainer (or a new dataset format) added later silently misses the stop token, which is exactly the bug #8564/#8566.&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;Each trainer&#x27;s eight-line block looks locally correct, and the divergence is in small guard differences across eight files in two packages. No single file shows the asymmetry; only listing every trainer that touches eos_token_id does.&quot;,
+      &quot;recommended_fix&quot;: &quot;Move the logic to one helper in trl/chat_template_utils.py (e.g. add_chat_template_stop_token(model, processing_class, dataset_sample, chat_template=None)) and call it from _BaseTrainer.__init__ or from each trainer with a single line. Add a test parametrized over every trainer class asserting eos_token_id contains the template&#x27;s end-of-turn token.&quot;
+    },
+    {
+      &quot;id&quot;: &quot;F6&quot;,
+      &quot;category&quot;: &quot;silent_regression&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;title&quot;: &quot;Chat-template identity matching by exact text keeps accumulating snapshots and a linear if-chain&quot;,
+      &quot;summary&quot;: &quot;Model recognition is exact-text matching against hundreds of near-duplicate Jinja snapshots, with a hand-written if-chain. A single trailing newline or dev version already broke it twice.&quot;,
+      &quot;affected_files&quot;: [
+        &quot;trl/chat_template_utils.py&quot;,
+        &quot;trl/chat_templates/&quot;
+      ],
+      &quot;origin_commit&quot;: &quot;ddfe0221954a49cff1dd1a188ba44315a6a729c3&quot;,
+      &quot;origin_date&quot;: &quot;2026-11-23&quot;,
+      &quot;breaking_commit&quot;: &quot;ddfe0221954a49cff1dd1a188ba44315a6a729c3&quot;,
+      &quot;breaking_date&quot;: &quot;2026-11-23&quot;,
+      &quot;evidence&quot;: &quot;get_training_chat_template (trl/chat_template_utils.py lines ~1681-2072 at HEAD) is a linear chain of &#x27;if chat_template == &lt;module-level constant&gt;: return &lt;training constant&gt;&#x27; over several hundred stored .jinja snapshots, matched by exact text. The repository added a new snapshot and a new branch for almost every revision: gemma4 v2..v10, glm5_3 and glm5_3_flash v2/v3, mistral v2/v3, qwen2_5 v2, smolvlm v2, deepseekv3 v2..v6, laguna v2..v4, plus matching *_training.jinja files. ddfe0221 had to add _STORED_CHAT_TEMPLATES normalization (&#x27;keyed without the single trailing newline that Jinja drops when rendering (#8502)&#x27;) because a re-upload that only changed a trailing newline stopped being recognized, and 511f0dfb then removed &#x27;.dev0&#x27; from version checks because a dev build matched no tag. A template that is not matched falls through to supports_tool_calling/is_chat_template_prefix_preserving and raises ValueError if patching is needed.&quot;,
+      &quot;why_rag_misses_this&quot;: &quot;Each snapshot and each branch is added in its own small PR that fixes one model, and the failure mode of an unmatched template is a generic ValueError far from the added lines. Seeing the pattern requires counting the branches and the .jinja files across the whole repository at once.&quot;,
+      &quot;recommended_fix&quot;: &quot;Store the mapping as data (a manifest with normalized-hash -&gt; template pair) instead of Python branches, match on a normalized form (strip trailing whitespace) from the start, and add a test that every .jinja in trl/chat_templates is referenced by the manifest (the coverage test added in 6bb44dd3 is a good start but only covers test usage).&quot;
+    }
+  ],
+  &quot;timeline_events&quot;: [
+    {
+      &quot;commit&quot;: &quot;7f152c0d&quot;,
+      &quot;date&quot;: &quot;2026-11-18&quot;,
+      &quot;description&quot;: &quot;Raised the PEFT floor to 0.18.0 and deleted _patch_transformers_hybrid_cache (103 lines) from trl/_compat.py, and the import-time patch hook from tests/conftest.py.&quot;,
+      &quot;files&quot;: [
+        &quot;pyproject.toml&quot;,
+        &quot;trl/_compat.py&quot;,
+        &quot;tests/conftest.py&quot;
+      ],
+      &quot;phase&quot;: &quot;dependency_floor_cleanup&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;23b93794&quot;,
+      &quot;date&quot;: &quot;2026-11-13&quot;,
+      &quot;description&quot;: &quot;Moved AsyncGRPOTrainer/AsyncGRPOConfig from trl.experimental.async_grpo to trl.trainer and the top-level trl namespace, the first async trainer promoted to the stable API.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/trainer/async_grpo_trainer.py&quot;,
+        &quot;trl/trainer/async_grpo_config.py&quot;,
+        &quot;trl/__init__.py&quot;
+      ],
+      &quot;phase&quot;: &quot;api_promotion&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;536da62e&quot;,
+      &quot;date&quot;: &quot;2026-11-12&quot;,
+      &quot;description&quot;: &quot;Inlined the AsyncGRPO rollout worker and packing into async_grpo_trainer.py and moved the vLLM client and weight transfer to trl.generation, collapsing four experimental modules into one stable-shaped module.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/experimental/async_grpo/async_grpo_trainer.py&quot;,
+        &quot;trl/generation/async_vllm_client.py&quot;,
+        &quot;trl/generation/weight_transfer.py&quot;
+      ],
+      &quot;phase&quot;: &quot;module_consolidation&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;41487835&quot;,
+      &quot;date&quot;: &quot;2026-11-16&quot;,
+      &quot;description&quot;: &quot;Followed transformers 5.23&#x27;s rename of gradient checkpointing to activation checkpointing across _BaseConfig and every trainer, including mirroring gradient_checkpointing_kwargs into activation_checkpointing_kwargs.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/trainer/base_config.py&quot;,
+        &quot;trl/trainer/sft_trainer.py&quot;,
+        &quot;trl/trainer/grpo_trainer.py&quot;
+      ],
+      &quot;phase&quot;: &quot;upstream_rename&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;d1d4d4f4&quot;,
+      &quot;date&quot;: &quot;2026-11-24&quot;,
+      &quot;description&quot;: &quot;Implemented multi-teacher on-policy distillation (MOPD) in DistillationTrainer: teacher_model as a mapping, per-row teacher_id routing, per-teacher metrics and per-teacher init kwargs.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/trainer/distillation_trainer.py&quot;,
+        &quot;trl/trainer/distillation_config.py&quot;,
+        &quot;docs/source/distillation_trainer.md&quot;
+      ],
+      &quot;phase&quot;: &quot;feature&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;86588ad5&quot;,
+      &quot;date&quot;: &quot;2026-12-02&quot;,
+      &quot;description&quot;: &quot;Fixed multi-process tool loops with the vLLM server and tensor-parallel colocate in GRPO and distillation by slicing gathered generations with per-rank counts instead of assuming equal prompt counts.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/generation/vllm_generation.py&quot;,
+        &quot;trl/trainer/grpo_trainer.py&quot;,
+        &quot;trl/trainer/distillation_trainer.py&quot;
+      ],
+      &quot;phase&quot;: &quot;distributed_bugfix&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;480dde90&quot;,
+      &quot;date&quot;: &quot;2026-11-13&quot;,
+      &quot;description&quot;: &quot;Released v1.18, the first release after AsyncGRPO was promoted to the stable API.&quot;,
+      &quot;files&quot;: [
+        &quot;VERSION&quot;,
+        &quot;CITATION.cff&quot;
+      ],
+      &quot;phase&quot;: &quot;release&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;39c749ed&quot;,
+      &quot;date&quot;: &quot;2026-11-25&quot;,
+      &quot;description&quot;: &quot;Released v1.19, after the MOPM/distillation and asynchronous-trainer work of November.&quot;,
+      &quot;files&quot;: [
+        &quot;VERSION&quot;,
+        &quot;CITATION.cff&quot;
+      ],
+      &quot;phase&quot;: &quot;release&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;dd872e1b&quot;,
+      &quot;date&quot;: &quot;2026-12-09&quot;,
+      &quot;description&quot;: &quot;Released v1.20, dropping the experimental A2PO trainer (3e9d50b5) and adding vLLM 0.35 support (e732d7dd range).&quot;,
+      &quot;files&quot;: [
+        &quot;VERSION&quot;,
+        &quot;CITATION.cff&quot;
+      ],
+      &quot;phase&quot;: &quot;release&quot;
+    },
+    {
+      &quot;commit&quot;: &quot;0ddb8f9d&quot;,
+      &quot;date&quot;: &quot;2026-12-12&quot;,
+      &quot;description&quot;: &quot;HEAD: added trl/kernels/utils.py device_ctx and wrapped every Triton launch in the logprob/divergence/tree kernels with the CUDA device context, so kernels launch on the device of their inputs under multi-GPU data parallel.&quot;,
+      &quot;files&quot;: [
+        &quot;trl/kernels/utils.py&quot;,
+        &quot;trl/kernels/chunked_logprob.py&quot;,
+        &quot;trl/kernels/chunked_divergence.py&quot;
+      ],
+      &quot;phase&quot;: &quot;kernel_correctness&quot;
+    }
+  ],
+  &quot;raw_answer&quot;: &quot;&quot;,
+  &quot;reasoning_trace&quot;: &quot;rt1.0.N4O95Y8/GG0pqKnfFa9rQ3Hs5ofaY1rjDqkc1yXtYnbM6UsH/SAGFh9X+adqfpJBhdcS1QtLBIQ1fTL4u0l/pWUhhejDfm87w4UII3uMhx0G56HSE5fRxTdqzPov0eOpAvsOx/Zb6kHBXnlyVJ3/tv+NHQ0Kqs7/g33cjN6uP7UPEy7QzN8KVk639yVoTZo6pxng3Xu31KlV/td0l1Ugml/+cC7hHuvkN9O0602i7OB3O4TGiptXkhK9Lj39i3SzFtGdmz4m+k0Ey9+6jAKpXtL5XtdacB9Bs/I8u28DAZONCvprz4j8rDIi9PkxC9zVRRhAXHr5hM2o23A+2JFZO3/x87Z5qZPF/TTAMckZoPti0TNVrSSWbdRCiXBnVq/oSw37B02MbdV6r/YK4+fkMc4+bIScDQrFcaL4VbZAh+axRveKk/uW0Hm0pv+syuQVTrL1xEAylHqswkute6ClH9n3+uOOK14ge4pdFUfzteyZIkEiAobyjY0aPxQlD+OPo5MCz9jD+35rKSMzMC473BC/tkgH2sdw79VbnaDRg5JCURokgaxcYwNta1GR4F6dN30clq3/6+O4FPItnjsT9YHvXXDd/tVmxuYUChuwVgOv8+zZWx5xZ6lJsg1FX12ghE16gE6d3Oty+DI9zeDb23QbIhw16D48xbvS0x4hcZCv+o7/3jtejoCE8dDDlQ0gDt8tfWu9emKkb4je/S6h0sxk9OswQY/g1Mppb20/bcBigUeWiu4Tka0qCbpE54niGsKSAMg8A5yGUMmRvbtoJewvtAFwDjRowDDzSBgrC4rs9pAYbbp793KYzNsp4MbTlGIcWUYZzngmDxTR6LHyrEgmFOMZrnq8uWGKxLPnQlKincyVCa1JfEp54kl8p2wwa7oNRCAn+Eiern5eBqFedAqJGF7huf83mRt1jiHZXhWQUvhiOPyANNSGCMEmyS7e9dvXZE1E1HhNDHb0CtW1OxnxlgaKFBzeaQpZutQPmYWda17e2plF0l6wsLUB0toALhYDCd9cxsvUC8uFWVnm/GNF8jInPk5w2sIu+a+foukRIz3tbcifqVBJ436EEyUU7lN1je+dlHmyzRD+GeG67UJvpdNHkN+Y3TtGMIwcQx5PEHi7gYAG1UcTQQWctuKK6FQr6UlDdfJeJA8+E8qe7+cotadXgqpP23l6IdeFuu77EeWzx7iFL93wrud1t02qr6OCiKoiwdfvqu7d99i/zg+v3sVb474+KAsx3OE0fSinP56KOL8tePJz1FLr3uq6K0VDk8oKECaDtYEoRebJ7HWkBmZrjRjGzWggvRuq4seZd2M+ybLVbmpksGdLXMl5WC1unUYu0D9oRgz8IjjTWjPafkYMHQNoFzykr9Nz7cexkz4nL8f440jgz5PDj6mT8x8IJ15EMV8TfHE0AJMFuD8svEjcRBzCZtdqkwGQc48T8WiQeKjzk8pkhDjcKK+kCvEoU5d0BhB1Ip5P3Z7Va/EihvW/VSFwpw/rrkQ2VVBAc39+D90x1xXBm9x6NrybjuPcqYxRGZLg5DpffLB+PF0Mt1SZjd7NFGctdcfp/ZPlbv+MzmSiWu7AKhlnUaXLiRHakjkugMmhIjN3zyLSXYcusXOGzpeoNZEozfSMFv/QLYp90SHx195zQUe4iHvXoBalP7p3TKvQMxMDQnJxPjgWRf7HStMSnYh6pMw2GGBz1vOIExzpWNnWVo3QL7Vdc4pNNKCbhyfxVNT+W+++JguPCpJ4ekRAY3zHdMjiKz6S8juS721/mRe1uSpoW0IyKyLnlyUCOdWve83GdgB3JVUvtzcAYY37n7wtSyOEZNJGyoiC3pymqHqHQGScBZRsPoHRQTAvAEbod1uwZ66vd6Ml+lw6W7xLIfyoyFdtTh2Ft9SMdM+d/2+MLTeInMVxo6+62nUtaeBLsZxOxxFWJczv57DQJzC/wvYNdEdzgJTlLJxSRIuai9++ue3eZj/iWYiIhD8kCUqGaR2YQx4kfHMNFr7pgC6Zv4Bujtj4hfitej2BKwQkE6HH0HdZKAuBYcuauLLvWnaWdz2NxMx7KBo258eXlIn7h8xdaBukvW0v5KG8kD/ca8Lmk20edNxvNMzKB/qPjv80FKY4GIomLEnT/OiTRXlN7cYt0r1d+mVZMdruOdV+bNDupHUHPEtYagDnRv/UxqA7o1hdLgqEkNiGEsTBim+5CXOzLt2kif3bUMtytutkGqGJxCQiVxXyoSpUFQdt5VM98V9APrYNWnNgds1Ub9BUDkw4Rrd1IvvGDa2psKfU5ahZjQuFkRQLoZ6+sJErUN9fWuYB3WDRRdTvXKGpgRrepC7OLhcyHIUY601boBnAnobmqdUq0QHeB80v0fhkZicZBmKyZLQacDw0ZqtRFVnhoC2EeUImy6PSEcz3rzKcHlMEmqqwK8ZiKbeapTBh4E70P5cavTh/6XbGAJCGRZpnKA0eYL17HaMzDTi+O949lmQiYTEbxWCXpxGdj4yhC/0aXLj1KRCyfHUk3wSv30CUQKtNd6ktXkn5oR2HYkK6YO+OhURxbIisxwxISg3T7cieJwcfL5tn/baB69OhrU1SCUK4Ek8XRZj/r1rUv8usG96I1mW87nIlIwOLzqmQfVtfjljRL15lz3h7CAgda8SjTRS2Pr4JDpG8Zh3c7aW0lJPf62r3/6e6+4kyJJI59OxYnCJ+nw5dqEzCtEvN6R+ShEYVk+4/wZHODx6LMQe2yV5fPXuufiS0uTqoUG3airE+tcoat8hUo2b5gite6sX3FvHF5G8SqVKDyiUJiQYIjRmwi484r87D9xneiE6GKuLT/2cQ9CM157QU7xq+9lNDnNUv0Knw81LP/rZWBCV4SSfhX7qIT0z8bOyN24UX4XQGCg7prNFio9SZrALty0BhXiaRj86GqPf9kSJl6RECtjbKFeJ5bqVXSwZ087wSXkMgQ1pfZOvC2Gws83OrbkpC7a9tSaoXHVgMZYQQLTgOnrp/ZQ3ZzuE43u1UTCXxyN53DKWxMQsa4jmiFvHezDQ8pvRXeXrvO0Eof6e+NN0Ld22sMkaO+b1TLVaIMTucozr6SM6WhOsYmBWzb1hX8/ssHsqu3g5UD6Ryh+7AHl8h2hZDcQw5cmCNHxSv1CRU+PT82CaCJrfeFPOWECjXqozbUqAii1i/0cykKsnhm3ajc5u+vCSfXovlvw4LNgayCs3ysMVAKN1fJy0zzh7zMz+cz5XMh1Ki/Oo/RxoqA7SRg9GqOxpX6KzzpFwTWS5NgmL9Az8ECShB59DyUHsSNEUW8cviBAtPY1bK+RTWH/PIugYmwA60bLF0gBQS/gwsx9TXt6rc5k2aEpB/I5tbghMbcFhdx5Qq74SkP8oHHhVJpixUnQyZVaj6ApjypPXNxHFT4QL+G7a5rtWVp4U23Lg+oXb1lWDFZYZHbB4scH4ygvPzRLa0KWXn1nOLdA1ZjpUFp5zq9fMLR/jGxgjw5OHyrc8EtbGh7esjpeW+66Y9jHl+krbXdS5FkMhEujSUPF3Z2QN7FQO19d9N5k1y+jlZJgoLcLvKGfhWuf3qcqHk1uySuwNw6rJ+eM7VYecYIFSXab9AeKNZywwTDb6TS9+ROX3Z3w1H25LmxAoi6ty7wPxWW92qcKp21N/1wLSLcRgY42QC1+X/7IhfNfm/Ox38Q3slcILAsmDknyqwFvPMfUHsLtWudcwM1plLdjKWZDQnAf8Cit2L7+4r+tOPMwXRc4YtOC8ptKmXaeH7FztXT3c3EGL5RFdrVOp5UfvZ1yAWulKfDiQhgn4PzA8JIPuH1JGAI0MhjBM57DT9JPCTs84ON7bqkwTEgxK13S4Os64dpfOwdw6gDWDzr+J5GhJ14Kjx/D6L6M7st2Wtjlmtx4rfsKBmPKj4shKkLgQKmAuiJAwOiGORzNyeIOFEYYoIsgpWdqEvT8vH3Xiph63pzLiunf2ZKkurVd/54UOW35y9UFNlYnQd1HV/ex4/QSFucQlNilRbYyIOYjmUDOvARWlQCtraZdlLmNj1fqX/HvK0GmO2TLytW2O2NGXu9sTHx3IMkR2fKpL6ZTnKOX+a175cItUnnG1paY0dJzxa6OzwLHL9m2iXPwcubfXrV399Si0s8VM99xXZtNxgCBBvDA/zY2LSCIaMPyFyymfJELBI0QGQqtZ8H12/yVxVfMd9luPqzYreQtBmwELJkuNJQnulYajIMX1Z+A+BW2fo7A/nqvtDi1MPmgzOSAZveV6DGnJYPWigy1heVnmnwSOHCZYvZg6ZpOXfR+VLVg4KaWrmfzbZSYhUugXzxkkfvbvy0GVQ67yKX4nZuxdh8do4OtuLCDNDU9JvuJ15M+38XQ6M2M5NsSTRIj4G/VlK10C+fsIjnRa0wEytBqCf5YpmKmZ76vitU3smfBt/qrOf38OWXPZMmzaROyRFovR68QcgyRmRYxHNDIetRvP3f2YtzGtEcQkt4UeeOiluRhHSeY9ODGA+ShtNO68BZ3iZYvhvGO/WvQCDvR9H3UtKuO3aww+qNaip8O9gia+1zzer84cEQYDWqLu6nLzgC7O9cQd9r64442GzP+PyyFOip+v3qz9l1yKFrhiKRzbEbaSLtuawpDy1CEAv2hEzAezkm/+1NQND0IysvWz+3T+Kc1Do4kySoYxjfC8TZCYsCGpPPmLovixhahf2hUIIwQpKW/0s1F+Q4gz5MG5rMBs7fTBKq4Mo0aY2f1l5PCCU94SJxQYUjf8IFQQm5lnwHxdSLAnYVj9nOT4rWMsngh88uyn2Y1BHPDbjyftXpgCIEaIYib11d2nlhoPzhVAnvKKsJB1tsI5eeh3x4DXHw4MTpvG8ptymdASuODXDPR/GUFOWCIKdG/5r7FSCiAyVW8xGId7HzFau9MA+WnVwY3NbldM993IFM6HtbCB1Ou/8Cr79c2XQ2fnAJknfc1wle+y3JE7HdzoG1m6Pn+MkbqHllmvEbMJZmx7aZStRI2OwpGXLQ8futG/XOp3N4UI3RSwZKRMbqbmsP5oyEc+b3bOrj4RdhKw4gByOHIoZdKjgjbZ3IVBG/dvVLaKmDjwDSdZuFY7Bgq/fFDIrhvUo5VffmOEP2II0nY2mJ8wyaax9/VB47+X9gKQ0skjM5lYaW0l1fKU8nHp3jiSex5Gqn0fz7aGj+I89tIxqtaBVPxr+KYWRXdkSPLaGMfCTjWKfWSi42/+svAQnVt89YiTGy7dqqk2wKyrhUEgh8cG3oMqBN9EtCtKBd9IjDw9jDcPQpwy3N3BglbrVnvRKdCV5PFVV+VbiGwhuHG4B1jBJI4GTubyJGh/vplronjtys/X2SKUDh2cOF1oEFl494glCkGF1hbjQ7XmSIgGFL7W2PujmgPlG3BZt4IMW8NuQvh8Y6QV9JYhxwQuEGvXjLQe7trRsCEyJGs2VfITuMIUFpx3qxJ9m5QnsT2/treZKjRb5DZHzxUBL7DM3qgAN3V11k9VJvW/PAKoG7xyYvr5wsoQ3RAshPc7cb/PX84J60ptDoUiE+fEMk3ZsPsrSHz2H17Uy2R7DHXYN8m23fVh5kWsjwJ/hcfzW6G+KodEvuMgR8ixDFMm15HZ29H9tV7npDyRrFo+2iakLc/wGpIOPM4wU/CduvD4aPyQpoassxL7Ahoxhhxm+hct751h+uBPNtLIa8VPqjfow5u7hgt3nZMHpdUqxBLrrIkxqvtkwlDb4UOVsCR+6GuTOeTdtAH2PtYMLXyygOWWs0/CnpS4OJKY7XpWpzKEFqnxAiv3p39JUWkqxFbAU8mWpMQ0HwRyeVWftqQQ5uH8q9pQSnghMv+CnDECYQAfjC9LRnOLSXTiMIW6VTSxI8BAmPUUVQvK3ViB9CFUgU1+aiWX5b//OYL04js6GYqfV+VKiAJDuDaUwulwZB3sa0wtKK3nRRauem0UDQH35QAFgvR4EIvFML2Y5Guja9k2c48d0oAZ9fK/+jcVMv7YJN0uUbzLgqTAEcLNYclwCYR9QdMmw17w7hYWzKYEf+mzlASpEfQ69mc9KaNfTc1d3Tx/9ECkuWpue/oQ2xIuE/Zsfb+7eIDivMmwRkhzynN4Jkg/J5Dwir0Jpfylp4i7XnNOWLkZqXGxAVbayPT+KsdmlE5JVvRVz4gUV/EtYROgpHzcBQ23SGrf8jCyLAhn8MFWamUA3a9RDUPO+wFci0oXoZn3iTcIPBwFjh+m97OLKo9B9nmOC3+4IZHBg7AyOTGFRt/iMQau3vBIiU16lqXhzgdO9g8FdcUiLj7VHlMrucl0ldGLA2mFw/eNy68Jp/x1VTgwrIrzFXDezNsq6kyongZsVnNEyikj0FVlpEOCkjsjdyiwNp3rfHBlij5w+xdetwEAzBsHjyrGa7nx96giF56CJVHwcRZuD1Q519CRqpj8fIIpilykFOvjtPYJ5dixzmNmNsO7mcecS1nlWWI89QfQ++oZyyJrPAJOLMdyqS9W+KdjrHnZNfe7Mid74uaXQ8wvtrhnt6+WYBtyhdB2ZS//+pqvDnVcRn8GaLJFZkpmZGasUV0DGs9uCoR0JWCThbz7VgY9Gssu6yR122ZYJiG3jC4oR9mPYuwW4K6nciPDEA+Z2jqjCLc9G8IZouPZYSPYXykshioKOLhwd3aabrrpGJdL+WZ6RuHCV9TkXH3krkxhg47GxWCUSqpcm0d3ntWXie8l+kPPdRCMxsXjF4sK/rD+9mf2B6maI6BQrTmMsaiHNlK9fFBl4r+yw/1o44UHuLDsF903eYjR4tzvONbgEuGu+uvrJckn7trMSRlI87/0izmLizvVRYpD5TnPOPuoi2hovNWtHfAG85Wr4pSi1Na8nVuiIsz+o1FC8XV62J8zWQ1WeAl4B1thl1FmYdcNvBvVILwk5/pmZBwwZm0FHPQlxcCHe2PnHgN3pgmpnboMU+3w0Xzjpfg5dpEX9LvLbdgP9560San15rgQlUMtGZlG1ACT9NKhePt9wsDFU7u4jvPZmIXjN0g+HvQ/+lCywXqbyHYs/91QbvweRqmYYSzwNQv6p//JfEPoGV/HDNCH6g5cso79B8LL0a4nBrNJdTv6WA6Zy/r2xIVDdEYkZpuvgj32ZG57Qe5o9zjjFT7Vy5ageyKQ22BS454xhYraFZw5tepR2YKmtwzrIw3zyGusJcF+X3bQxJrAMeAZHXhCZ1F1C+3tsMbPuUJIjq7NuQM8KYze+LyAuUT+wL/ZAIN/TUdltdyfcZ+A39xuoaJzUL0VeosXcUPwBh+7X30AFMWunIckLSXjVRvCJxifPWIFOgKB7CAGVNaQ+xBwlgfqAD0WI1Z/zfDUmEKfmZ4ZFMf5QWSI9OogTkHhZ5X/7RgoVkA66l5WO2E80/Gy4S44y12XwVgRXCBBu4GcantbgpEC46xvVK8kxFkx8UqyYiyt2jmIjAMVszuXotghZ4rrUX2ssEu104JbuhtAcnUPEfkKGYIxYgydo34WaCxB8ZT/kYJ8XBJjh2nVQ7Y62JOfFGNkt5yx3omRiHBEoOLooDtmlljlI7nv+DineTVNKNjM2k39c2RSn/VQyDRvEg9G5SOw9nZ0AYj9kMhC16xWHq9j9785NeftyJ3IcUa+Wlv25DKSoJvR8vZFg2CZqjD5AycbVtKysAKoCt/P1sOtGt7+9OABsfd7iWpzFC1TpMIHhHG1d17a24rV+/v5G79198oJgOHOkLG5X0Rmbd4Y2YvVpf1+AWger0+xW/aK3HmcLJhp3MEkXFTdWTSJb2MUYxD97v/h41V2d0Kx8Rr5YtrhtrdibXNsnlgQDgy/OG6ZOJLNV733LbIOmnOS3TcaanlMaLzem1r9cmkG3XtlmISZufOyGA889INJea47chCXzGiPOJ8tNxRW4ewAKaSR3eCXNtpMWzHK2Li/8PH9DSYjAmKHXtxzamaivjfatobHhXV07GtJf2oFWReMUPiwWlj6u0prAvaYVRk6d7AbOpef/06jhv9ME3STxMtPJ4nsHQy59gRXmEgDTYjtYUlhDlLhrCg0UcvOTIvtVtt/qGuyTiu/5WjAGx5nAXcG2wuUPAlDwW5Fb63hmGDTME/04HrtYGUde9R8SgRN4W5MEjERBXYTJ9F9VSj60B89zJ8nzBUfHIYwYd/RoAjQBrjLmV33ATzrVHr8cBxqwNeps0FFmF4+622UDGi3qG0hLeLbReWhxgPwc7Lv11yVtmJUmEyVPwmeNjKEYs9/HdH/rFgpekLAGM+nfuWbOC94GWFsmwNicR93iBX4/lHsLxH6EP8RIaHEqXj9ptMgJtJP4rkQBPj0E+Y/VMWTAJ77oPyHr8lPVjzivXqBeEkCkmTe6XnYFRNQ4u15cjhJZJeDMLIUwF3FY34aI3zlpiAB9p1z0EY7LWh5ctV2IrVQWGM/If9qeOAvyjKw6W6lGfeKwZL3UAPlXl7ZRREPdu0Oj+5ClP1x+Rk19+h+ezY2b+0roJuIsDQebdGJRsie6h02nT81+1h3jrWrQqjGOBxJ+iuhD+IhhvlCJhpeU5St/dX7gmP4f00iyHpOpzOUkssiyO+HV/OZA50+uLP0Nzlji77CYYHAOFCRaYWip7iRYmnBt8EkVKcVndXFEGlOZl2ozsqQk0zOmquE4/O+isv2m+14a4aqhapupGBl81wLdYZbfo40IqTcNMHUkPXVEYn6nsx2pBtUY+fo3j/0i/9C6SBljuydxCyh6ygIPYBj87WDP2o7hNFV1D7k+fiodAAspATW2UMJDHH9gGkGoJ2Yu7zlAUF4PJ26tyz9eKMEMBCIJCVpkRZa3JBQkcaUDTHGcBWgN1G2B1w7dhSvLVKolfOqozkrQ8vdx5uHBB1U/AWiezZKtnmsalLbcpLbx0TJHF8glXUpOzJrh1hDPtF0o/lKBfgjtCbP/R1nQxaOqqfd01mp5eBtuRieXaGOZ2DDnTGF+4fYnKU2QEDYQaW92eaxLRFLfQghTCwEyYdL5IKXRNRHK1NkYbtrGodcpkPw/ikh48m1IZt9kv8Xq9QakLd8q2DDdZMVrfddkpN6hi1jd7Btlo3ZhhdMbhzpVN1KWLVBIATEe3VqOGPiuobSrk1L0H7ZSlrWvhb+rg24GpUR+WI/xpsw/ehK+OGp+QHd9m3+fX7EJxsYpYJrvcO5IJsA32NhF0v6IUuRcGRCA+hBB4OQqpYXnxMvF+l2O3aU+fm39LQf8zNof+H5gKVefMMxT2MjqJNt20jX6xTcWJ2Z3I9nSxFjtEJOMMJrzEk4VmBZumhHhIKpL1j39Znd+JvSqGViol9p8ie9nl00/lvMpplvB+FfEWpXVARIPpWc3Yty26fGU/9YLCIGy1NlmngTz9QmWvJzUM+X0Kc7HVdKerM5kUAyoRD98APGHog+0f0+C5PbhBLxETDc77V/uqABTba9aq+wtLrqaQeBs04pBWylX8m+crZHhRWkaIkB17IbpKP+uHcneAgdDYyuDTDs3Um6gr63b9xTd188nJyjes3BQnyVTPZAd4m9cbrXvf4synlsZy/hR2VeXgebqmtX2LghXrduPWHFlBNDPXPG4iiFhRflbIo3RYkFouAv671n41TBgIVW48lqUFiynGhM9TqgDhanFSeThSkslR0mBTxFMBilnUgaoa64FX2Y7gc4ldo1VvfnunVGYgIPGJTIoJlYBNkaXqrZh2GQ72lcDUKBOeTfZBw/E97H9fyvysXSV00eL+nf6EXHrfSmbBahFfrv513ad8ARGHWX/weQQfbUC2cSX6exzEgc8tynwRuChVDoGJ3c3G5BnmzKM9k7tuR1xgrUxcDZhodiANvafNmieq4ikjypAPyOwMQRvWN0CbYJVVl6orNEabtFxUa2r70fNyHsfzQBA+fzhxpqou8B2DNyTyfKjmfXiZNXbyC2r9FIkKSEi3sgBQ0cT+3gsF3CW4g2u6TLMppVCptEy9dL/0dTzlsQ6pARxXXU9SK27+CV42XyJlyeQNI8Gh2L5UZRcRGwLt636eFea/X0IwussIbP4l4sywk+3yu0BJ2lZ+YVpCVjZ4B+65qmkdQAArhn+58l2ZWp2eRvPokAl3y4SLUIw365GHIO8KpUESKRTvhDOCA/srAYJlMgFSGY90HWijdUOCn9cwOnLH0ff9uagNNn+/3/OMlS0LjYO3QjOHksb6HTu+nB4UmptIPUiuW3FXEVTR1oONjkI0Ig51KUBGJLEGis6XjP867lcnr+dx27FgPPJwTiDl6U0c1lli2Pb5H6C+AeXxum8VWvunDgx1OWLW3W0+FdrO7HkMh6C8J3plhj2fELUsx3dedNJUZ8zNXAMjvKZh6xDZ0oTT+bs1nvuWsaqiFcRZjyDhzUTEehSMxTBIXETGJ5mTst1YukxuDlFe8MJhp6V4GyWt+0wTriMIsSDLcO8ZDkzWTOLjBxP9u4ztMLjC0dsLlzvijXzoVZh8O+7hijOgknTUY+vVcNbSZ555VR0NKUT6jaDdUdcjqIQfKEf3qQuL52wRe+nP7bw+RlerZUpTTPAYZcXlumTv5Q/+vrilDBtpBkQgOzltqcQl2cUWRz3WAU3u33sw6WRfa7OixlMOpbtw89Y+6XreKODjkua11W/+KEVV/KHaAPlECLqS5xmnayRqmDpenVD6M/W+0SJy1xJk07+MbSday/snZYO3RnRN3N6qcFTSfu/ABvXDUAyfaI4MoUIJRk+hIhiZGu40Zim4V/dZL8flgl6ftb7za2KzkhMxjv26P/524+Xs6E/7qtRyGgT2aPCflY6qjjhHH4Y3QMAb6xyj2WSJDsyrd0A0iBLfpL3F5IlxHU+7pCYWh6qcVKfWwa6P8N2++hmkrgxirwu0ZiVhQaJAwEg3SVRM1KO3AwTlbnreHZLSsckyp9XGwer+YkJkQOV1W5i/CTYwqjWmCOBy9y3hRrhjNDKMe2mI8OTUMCN311btGLBTaVsoLQqZCXIsSF/Elon57+PvpEN9CHyN9/HGVDgTJ8VVVtMxEmQVkbjKVpyqp2Z4uyOKkpOIOK04lm0aRFikk+Wk/UsuNF0zlbjeidFV6DwENsXi4TJxDIdBTCG/lyV3UPHvF7clz1eOovPHsV/P/BSgmqlUy/QtRMwuGlKhSPM3/39N2uOrzodlrOhUtstzGk3Z6kcrYrRATfs9hXjL0AdqbKIgz5caOWZfrJLZO55XBb5S4y29jrdNrXNSoamNDNu9OU/KAx4PTq4GfV0ILBwQmLyNpD+DztJNoRFBGtfaPjkXdaqk1EGPDpz8650E/E6WmF09WrRjDQs+AgzYDmQHNtu0/50PwOlfcm6NzVNZAQ1zCtscVhjdALvTwC7kRiglcFPeTYBLSEkgGskqf+lEh64Z0vJXKGIush/vpRBULRv2KjmSCXieRmb3mVOLOpwl9R6TQalDdJ7SEWPm9hvc4vCPRlFIFXIc1JP3n9QjCzOWwKaYlogaKhUURTUOz2bGHc2RYkpleQ+eWz+sfuFpTuWwbJxnD4Vpgu5n9g7NOAwUUEP6DzHjwdF05Xsd8JbAMgL2TLojNK0C5gApEWxTqb5SHE81CWkDmPYI5px0Xj4qUbz7NNlQmgWjx4+TNzrBQQDFYbFQdP83+GAUQlnvYa1syGNWJpXpgK8s1MVV1CqkjL4whusw/r3dKCjxu6zNoP1lQN2KE1dMvabvQwXwCjQSV2Pf5+2jVn9tp5y4dR8Ck6bNmSgtzUbECvB3iH5nlXbBidNoaXitdVsIL/P1u2KMinGpisJEyiTz1WwJd3HJkpjWSZc1X2hrL57BJuBq6RoNykgdw/1R8oXk4dteBQ+56ohMH+uSwgFfCjusmrmx1bLZBT8Gj2usOuVdBafWQasUMSfNQ8Rg4xiOjCidWiHmcFc74PPZJYMrh/2d5St6JDvrBgGGU08yF38udbN8Zms2eNRb7zewUKpob8/mTtKQDdShUVHLUIByNrm4nObVKfV2Yr+c0Uk4trFHQbHaIlBG+yhrALCPHgXtQLM1GBx3K7NoGAI0aa8CYWpx6OAkbPkOBDxHHr2iB/vnLAkHntFuL5JqbIR+T2xrRD8MLLrmEShZZWAXOIAJhw4Q549jGw1+KMTwgA3dftG3oWkBW8g1/vw9wsVR/vlJislxrlmpvEoJCEz9OFCCaohOImeNPJ4Hsb1GYQfn2nxiTr1VfZRyos02cBvtVHwWJYO+2wjZ3HFhjqWWuK7tc6k9cJmO4qP/ygEHXw+6JLYoLi4TWyweWqWsL7Y5D4yGNKLk79JIyoOatWs8ommp882ywkZ2QXw+noR4aZIYHG7Phdl2X4pequkEBuNF7tgq5AetHTnEg/RfO4wNMcMaBBFg6R/2JRikSE/yaRKpZ1GRouVK7RK0S/pzMsHfHal+WsNMWDVAs3SbOsbbVZ0Jl4SK+WkqV3pibJexwPnLSVmsrShFsa4txBVLE5C5JnZq68n11Ls5e1ddJ8O8iImpgb4ZXhpvihKQ5ubW5ECELMnrRXYnfoJBKLggML7zMyYeyDaJevD/aEUSdS2cdtRPvGUP4ljK2ctIn6Vn58moHkb/2mqyFOyuOwG/mJp9sDJpWUFYiFJ3lhr8VDadjNe2zA1qwoYkdLlqEV+TDZHQsh5QY/kMs/xLHIdo2AUv8SllyV1lI0PRIYcMnYtdAXQNPcmb8crkZ+1DgRS8d8mCfcBmYbe6M/TM88ah5DqFtMPNumt4sWUy5WcNT3RvvRzvTGU1GGdOJC4+AGweyANXEGPhl1efqiQcj0Ga0QWvr5FTR621amBE5aYQXC1yoqVE9MkMMKFwekpo3UFpgvHTjdndNZc8fF5IkxAuIBVttXZSAEpF9QpWCV/nEARtcOYFH4l5fclv/IjTojWhDdOB1s0C6V+qbFt82djhJQT5XfoLG2kgnMK5iCPRiBGpz22Ip7PCTpBakm+hok4ph0l2OM1zIUn71Pc1PdsiZfuR9f9OmITtTSuzxMTuJAfBu5lFIoRyoBpAl86PR5EPf8kI57woHdM8Cy3eHvVv22RwoSod2KrwUvlNjWTT/Cru+pGb/UfTHWoegXaVJzMytkiASKs2aMfwt1r3v596fHfn2bo04VqYpLZhuEUZRwlqFQeqWEgPKPGpNWcPovFhnwVV7Tes16pcFILLTyB1pCrhtgBt/xk8jcqko+/wn/XYa9cmbJDmtRMtejPOxth7lP3CUYjGqPqKH/CdugPoJhq0Iylnn9T+l5gxLSlKw6IqGi5x9xfH9i6p+JdaLKxLLxDiTiW5nMtKNK9DMW88A2Nhtyr+a3m6uHVlSY4JuUkQw56uQ/xUrzSTl6IpWJYSJ16G6wAYeR/7/3lCpBjEvzVhro8gHZ4/4h2CjR5A2o1eKiPDBFGB5uDSi0Ej+nxz4S2QkOuJrshTRfNkEsrepL9LfjoLJrDjc7LVmW6Rj2dt8Fcc0NLg2brXsB8EO1aCjnNRhfpq1NPiqJq8ySV6ZirWQXrsrAniwUvNcMbqbBlm3kc35urFu9sHvo3wYtROrCYBF3QWOyduSR2h57aQpBOqfzLeW4E1Zle58sbY054pBtJ4MSwhZOO2w7Jo2a6fXOZ8G6C4ls5F+Nb0SEOtljd8Yf9EagSQVMF4F2y+EjfYsTY9LjAjV/n0K3/Wf1lzcpBvqFGL0K0YsSVCn5XRN1yd5muJFbqc30COqjksAxBiL6kfumDr3iAAALxeph6xEFWNFdg7BNnGhSD1+lfAVDOPRZMzn1BWKdOeVWjbF8oRquM4OVKTO2JYwEb6M1TnOTJ6VyjwRR5u2rrz0QtjxOlbJL4RV8TEjKt8helUwX7kxX+GOSBPtBzm1r9BGrz+cx/ZgTdeBd0VopQGvSONNjJOsjtuepU8q69jRUIt1uwCFK/8t5PjBky4k453Byfm7pR8sVi53jAD0LeQr0u/98UwXQWpJRTbSCVH2qG0l8LgTsvwbf5QkeUcgd+zszxLnx1TPCZYStebzy2K8O763chL3CXBIXlH/mNCogbQ3xAH8s8JFifItKE4WYGoaP1C+1WwEJJfRCxtbWhyigPQf4IS4v20oM29SHBCwbh5gg5P9NOphVYd/hk2igyjpY5H04nCz1gmIOb914jlakqWlXglToq8C7rJgckfVZAi3vcndcJdXEriTmGBThdXfOp2oJD8QgDTdnWar1u2kb458EUOHHa7xLB1R9Kdr8NqnFn9qFEqcX2ARaGgP0WB42MnZaiwXpaI4IUjVqxKCHUC10KxJoQtVRiOUQGnbkLGAPLk3dH5XVn8vVHTvEE8+g5UtGBSFFn1fjDJTNdWdTDSOX76l3NH5etz9/ahJKA1pG2YwsWKL3P5bIOVFjOtQLwRLCjpGqh37oZx6736pK4qcSdYt1vNTFAMv4Z6KOcGLR88btgCTFDswoT9lvDqxtr6DXKlCwG3ENmYA6wumbR9WwlyDZKV7Vqwzbqvx2XTx95DeNtsWC1l7yaprRtOsXuIGeWefrCmNFikG7ABWEelrEG08UsTaKZbbesDk7tlFEANwLbbomzEZ6czQQqDQ3f0Vq0SLWlOW7QUSr6C8tedgkPoQcwdRoFejHwMfbD7mqqYcMqH2yVDFrFFO8kvTLJm8ON9sGRuoX7EKRAl1bTSLb7MYNo5iK+ltLCA8GEpbvIryIX9q5IrZ1rkH4S/jaWVl2Piebr1EcJpACVWg4RtAEpYAcgvzz0whel2gpNTU68rCklMv12o7nnD9v9PliMykc82f+zCgQKN7deOZ8Ar+8+D+1WHF9xtk4esi5YVGA+dLswxrnpf0z3n2TM63l4Bhoj0JDTel/9mppwCjXqlDMmIib6DFdE0W/+FkY6X1AD1tDdIj/I7/CcHjduurfbvLtxan6Wq1NN7RTjO94GsvDOXbhMYH2mkL04YFpAuiCj2mt4jBRsuMopCBw7RhX6pFnuUQukyt8skDkQQ0CVrJfdejx59+NKQYHrowUTU9vjewDO5JoVMPg/+EMB7ZyNXct3p47PJ3e7WDLYSdd6hY53H5KsbIuDwwY+PJKjUmtzFyukbzr0LwiSdFlpqoNPFKurYxeN55Fe84p9QIbbWT2x+SkkIbS7mw0oG6jZiF7Rd3S8sTHDkzYRuDt5CxYJ457+9sXk1zJPpMhYWT/8Dk141x8T6dWTyfG6GUj1J5eTq8stjZ+DoneLjhVJOAVe1Wfn8ubs+Qz0rJ2hIgZv7qjtF6C+5V0S+7XMR1cNAhF26XCXTE2h3G7Fxge1GfgYIkZPzd7/5rxGKuWF6rMNxHIPu8wgkrPGsVurv+j7OTz+LPROzybTKCo4/cXHaxrMMHpq9uKQ2M9hGtZGKFk+jUcrm37L3UouVQ/xP7ph7gYqu8hRza8le76dtyB2XPWD45Ni2uEaF5Vl0fHBUpWUzFV4dXTxaDSfIdRljqFN0l0OWFdE0UZbcCb2Bhxc6wuUYUJN8Vc/q7v7fWCugxgsDqgRbt223sQiK4GNFq+lJEYMyAkbtfNS4kzIh6FLoLthqjg2p30434vupqo3tGS2+fz+TadX7ZVS80srb3OTBuK8s69QHRJEWa4/BP/P0vLHRWxpwxq6JeYNIm9mp4V2FccmbfDVC+8adB53MdMLR25lPgUmig3TmDR005u/+H/e6ykQqabrn1AQJIKnr7XUagzZDYSSWFBP8pd1Nakbx0IlfFWQPQPeKPSK8hwqO5gb0tmKEaA6IqzK8gB3f7BV2xL5PEcnimS2On4qg6BeYehvYkrfpaAzT7wPWM+UucyzECRENYtS4rDwtV5FoazlUBXqrY1Iy8j5OYtr8cFvnrsfCjHz2IAdbtfgbIY6jUThh/CdvAKaxwJKj3iGP2IGmAOFDJivvslS3uMf51aC6cWVkXfUN6aHwSlJndcxIgIx9XCKjUaX/NZMj790mnOFH7Id7SsUnrJJWSl0SW0wPboyOICaUn2r84RVTgrQex//zc8y03tnUkJ/Sp6RiXaZHQVeDNFRjptRLbUnSL/kdPL0T3s7Hz3N1U0lheMYGOea6oxCMbIHR02BOJ0K9EmeDu0n+TycHWyi8M3vjYe91LcIMb+trhf8ULhzaRnx4YnBQyWKP1o9SQopT0muU75q7EX+/9C+KSC/na/cRC8DrUCYChVdw1kGAZOBhttp5zGQOu3zP6x7XQ1dPxk81AXTDd2ftlnO/yViAwfYbTNkrhFFAapVXMA/0niFrbpJrPC0yMmdy2L9/6uXvEEKIBsIVV9UUM6CceLCo/tfclEkjq1+OOKsyTbSc8rVf7Yls3W9AL8IrhFXn+kYtU5kPOESw4G8h4O4Vj6DRmbHJV1SaIK8qd9NIarpmyqBy9xp38nAxJ7jhfIrKu9pGE838YZypz/UST0ZF9u4PxER7JJiWeF1xDGWHAexLyuR1tR0aG7rSqXtyyY3Bo+pqaojYWc+PMHCP+CWzff4D3jMuEwFAPrMRYiycKLmkqcidmVCSgJP+OeHeKO41qz1uBaQesBbrYtG+m3jAHdW9Yt+XXXRZN91HGCwrmfs2pWbqxNfHqOxALPtDiBMs92ttcUg9cUQoiPkavJQmhPWpuUl3KE5/5FOxgYKUpAiKktQrIZIQb5bZIhfOhYudwP9xG2QASAp+xXibcH/ftTQUJX3nPDRsj1NnIqHOW6Pd2AeNTIdi0C/0MN5KtEMnSwyJWwdd/AVQSnPbtBUUuPu+eqxrP1NDTQHbFlufiIDTRMySN4X7cD2rL9nmlfpspAduxpEGgES4tGp4sWwCFj1pEjf7a2FjBVsMY0XZJJk7ayGEnnmDpwQ8CgCayYZWVO+rJSiluIuG5zEHsF6XJyOT8vZNDKIlreXNTBJS/Bpw5N9oF4vkpa0RPvInFN1hU/oAf9OUo0bhjW4zsx033QCVKt9CVGl9BRTE9UlkBL/0ucVo0p+gsnvBN0z2fBFxelyiCimbMJeKHn+wQvW3NMwWwg0WW17xSq8K9EvWjpZG8xXhxtaUarSGuV6/VpSo5jBC9caOxgkF9/CA2mZEIr2/U54B2ouW8BFcf8ofGdFDNcB8zcz3KgvEM3q2lnYEiPw2LjzRn+FHF7uQJF//fDupyNwzS62o3PGVpZJiDRj3YGLhba4Ay7Tmk1Wg1jooYnoaCshqU2FDA4myV3lIYIVkaEe+/4tLWBHCYvbPpSdoZAqykBn0IE+Am0cnzaPGkOeQJFDykRgBJqwlAFwso+6WnyxBMufxJsIHguchuufNw7w+GSofyVOIp90d2GKOoL0jW9gI5JwG5Yk29Z0IfP7eJE0P6JSGLndPAxf3Gf5ARRCZ+9XIpoOqpoHngfUpa1mZ9/+VT4AAEv4qFZT67J4clenIdZX/kamxzBrGirdI8T5LGVSUhvF1zf0oZ7V4BPj27zzd0JWrM2954bagh06jz5An1xYmARk0Y1Y+tDw1eTmb4UPnFJBJAmljwB8kXF4BLJdE3vn8Rwlk9c1XUBcm7nxYkbD9bBRCtgI0+AO4/Srrt0xlhxXDwjMJMVuwdH9f/+A88JAb7LebPGBC0G2yGFHJQPf+AEa7Q8sGxPzJzDbVObdvG+XFQE0mphBSK3g7i22nAnV72ZRBUdRNheHRGxH0rqrFH5i8348QcqhLE1U3cJP0WbTl57KLg9Wv6D5lin/RBwJxVEuSefeSl+XgVcOU1ilnowiaDcfijKu3TUgOcxSwifhDQ/PY+7w20wXFTI8lzcGoY+b5bOrsA7GLkgmlG1h9X3NxYVVdYiVg4HhjCtjIVPR72GzSzSXm0R+wYST0xA9eJAjcODqp+pV8KbzD/EyTbw072jIjhSOrQQfrtIwyde6V+lWFiewBN8vRPh9VzXdKUg4mjSsv2gu0NJTHgspI3wrIpVkmGW/DylFi6m3KAWcF4jl04qXr209HxFXbDwiwPOXmGI6pyv3wKLyd6hz2737ETay673eoIZIl8fMcpQQRXe8K6yhmWc1pkWGiAsncdyiTCOyVZrZfKFL6XPRQs21SNGPckyIlkaHMTiWmpx66TUzUNtzf+4lAkRLh4ETWcAnNEADKECz8w+9lpcj575iEBKQzqe9Cd0BPajBPaW1HuVBCGAl/mcsnlpJFqqlwM3f0HbnXMBQs1B9AERO3DPpZQYoQ/HT13sGaGVIJrgtRgMeNlVTUZrJ1TcxeA2IjxeWyNQzuOnjjfnmGhyqJPD0SljXP5wHg82nJHoTGesia08cSb4TNWtsIUdStkb/HW+cJOON41fo5h+9GGTZN8DMRXB4HKBF8pZ4MIwvZFgm7kfVXf3kt+xVJ9GMqKvSrhrpbdWMzta2fBU49sGwjjVDwD7kAiGLXeFwU4PXva55892Yfaq/dFoEmFnnEdO4L9OmDMT/1xoGDjFswEWg/J3ioQU/q/R+aomixpWFAshNARrOc4gCnZPncttshcLoF91KHCUFhOjVSxXpXBOxXHjYoNBXP1ULaewPmlmn75A7wWTI6S697SjRMWdT7geTYGxL094Zy/09saaoL4V+3R+5cPhAHfkEGDFGFdDQnqisi95E4Oj/SfdPm5wSC/IVQQy+GRB9HckgV668FosB1O4lzoeidKSaSkliNj8KtqgdUVDrB2z/ij7b4VXkhn7KGiitoI5dIluzwQJ3jbklU7qUGCyNlEwdIeVso4w5T0whBRtBfqiU6rn+FggZCMsiFkZQlIUikhxgzffmgqfm2wLiGWP1qWW+ewZPBE4HNhgMpr1bUguWCk/1P33NSmqyth4NLUHpvL5X/hMqhcCk08WsSdncTMv6WfjWY1wWyaDRmSVQ0uCra32agp+MgwoNx7k/5QSl1IxWi9j0swZAj87nBdx6zmVC9mc4qMMNYVUKreGg6pg81xB6Bq2GJXQt8LRk1ErBxE6Zh8eRo1+Ig3E623iGYsA5qEnCBRO8KmtkQP8uwbJlRRMclxDgkM0gtkhwB+nr/tS3hznisNN120TP9dOerZr4BFVtRNLatTzQl/JF8OirSuev5vcFCIVbjv1m/Xk9EZiFLRCyTvksrFjKVa7BFes9MdBc4nIS57inAbvtSYLypRJmOygXBP8+eC6kUCTCmC3FCWgtLkcNA2V3rsAZtQ+xDH9NqGugRs2+6aCuCrL95CF4GVkwbN+HEIPsFhspgmOUkWcyiN7Cdc1d7VJmfIGrnB2VIplKiTkhQzjn698uKhB0kOwu2Sq17NXEvDIWw0CMTWFYe8Z9u0Nc9S5VyKuIYslGoEVjfM+xq0lbnHN+ao8ar8yqY1fulFzE/uQOiZtLWBacbBRinpt/dURxAXIU/ax0J7r/uNm6a36qZAehtQJiSrqAWNW+DY65zlYsDMsIq+BeS9aXo9iZfaG8/VYh4z6wFTF+ZISwwYYS8MV2jQcsRZ4d07BSNHbeYz1VthPdv+gbDlQVa1qio2VHZ0tJLQC7/NskImb4aKkSY2Aa1i+PLTF400JY8UY+dlLMDdYO8282NoVVv1kg+zTf7SCib5lFmJ5jmHj4uMRTUtpA3AdFxPsuAYbn1dQORUfu1to48klGYPgfJLJ7+o3qc462Ye9O0IhzRME67FjwNC9EUzr1Br0wFmw6XN+vkuA+vlVkNnJ31vrvcIL1o9j6cp6PdMbzrqjHsPJAmPNpTz9IQjomtOIRwWJRWbrXjLWyRR0YJuHgQrqxMdcNQd4pGsuhgMmRR0zhlEJGnECBxQ0q0e1mnQZp09lZS/Sd1txoa21BsioLRfNbjrcEeLrg+MolsZegUqUYpmBTlCT2kYTqtGVDueIDFEoiBVHgo5DsQ0TTSgU2YJPtUmp5l2b119dz6IDH1OtH186T0wnRx8hfU8wUeeTppVIqXsInrVLxsW4Km/j03Z9gSrKkCgkDNsaykkc3CiTKpJrBA3LnTa0bfj0+RwRlEVa1eSkcYf5rmvzCYWNAhICz6Kwm076yfCv5m+PwxrSGlnuailgZUBYeb7ZkqwLJ8duMw4Cubp+eErGJiieEd3zjVhQXTi0ItY51cyeCFmJk6uRRk9gBHc/jNhnV1xlC8W4Vei22pYMnufydpjG/5ki1lH8wX2Q62QKmDHpJj2TtFUXJFXuj45Zn1z+nnJfyGC4dHk6vzhAIYgoPFtDYpdjxT20UIjzCb8lkxMugxA/qXxdyEN7Am7tZiylshSJU+cgtkOHxOyXXRz2SuDjs1qHkvQLvinxBXQIJGR4yQW85YnpCdTMNoOS0T7PTfv+w8ZOeqigmMzED7OnCjLtPynQCZU4XqA/8r8dkxskjiW8AYUahDYbaidi68xtI5uF6E/IFom8rwMYZLenmQjFQBMVeiT7rLTUzOWc0LVYJKJjs/V9rpoaKwjYxuS6KTV/kKfP8KGrLN5LKWeiWsGCIBmdQGXuf8nyhjV/uH25jQEyj0xa7F1hWLuGSdRtfmgDgQydkIu90vkdCapEoouUX8yyId7icWTHawJ21t9uXLg1lCySRiMQ3RGi/MD7w5+j0ItmBkthFeGp7I0QjhDtn8SqknOfRSsjNXuEkVMwD6vYYkcFWFNeIiWqqyfipbrNcQ2z0qhwIYMP4MMX0L2Nfoj/S0aBgbISwqe//2pqtDp4a8lm3k1hYOxhmePUawYlmOWUvQRvo0bvr5cn6fO1hBT4UL05PiGCpS3mBs2BV53yFlQyoX1BtYi9p+1MnSVYve6z0j63w6AS/3vo4s+L+7jBfsUgI8d+F8+V8aLnQt7gum8R7RUn6s6VsgC8UMq+DQqbNFz7p7ag8A7E1E/K5xhDPxKxzJOcrxMCdb+pwIXylvfAaLT0ulpgwPqsFQxNOu4JuH9g8IHfZwVBBzc3ziaPF+ORZeLv6fx07j66ytyNubTKufFlqRYdioOXEeJYqVVxT2NbFnW+ceV7pxsWuEJP1H4OLtztl0WdfCFuDCFC4WGbO6BGT2fDt04+2McbGkNgMmaiiGc6Wx08m/gOMA+IYawlgkQYyP1YJRDBBJni39yiYO2RR73YbeCvD29ICKR1DBhRFKO3D/wS8X/Lt/iDIcBh12D8IjYvugcAq6eXt0z5LBxJ+2F2FMcbYx7Jj8tpa4vJ16Wg+h0TTA/UHRTigAU9q0rQVE8RzYb4IluoHcNxItWZjO4bReeFrNy0rL27p3dON6nQh3WX0Ga2KONeJlaioSNBceOQ4Ogch/nXdE+g5iqAm3YzLc9cw0zWiXk0tu6qvMYWQcDTDxZ0sNOHJZqddyEk3XKboO5H/h3FYfspFL7sF0emRDeNhqU478XCxP+vmnD9XKm6yvbc3jBSpoQUMfH3wPT1yHAml5R7dJ4b+yn2arEgjz9B+AtykjwF2ic+8KTkCAAkwFlCpe6ZDMWM2hoCyZkYdUt7Jh10gLR8aqiJf7PhiK70xFEP4pDcLEQmpLN5l/9Pq9Z5V9YutnKxQ9XBzGyPmK9AKekcb6JM38gdY04I3HHN0n3mM3Bz9ePgVySequfAHXn3MKvmWtvv70Zk0C9Jg4mRzkMmmF0wYD+fkHbaq6+8q/O91Dcfk0/RfqYhcv3oGox2Jay566aCss3K9t2f5umiBPIAyGCaR7zKOAxy0wScpFqgk6vw2yaRzHTK+EGG0Zq2Ow24Z8rL0ToD4svvobmU5eiyEnOr6FTTPTkZvDz7LeIMyAP+TXJ9ulvdPbYZslD89Iymmua0SHgCOzM4Yey49Ln7bwPFD2W2gIi1az609nY4l70rgGF8f2iT2dvV3QstI/KvHdXv2KRpWrq0gsriCzzdnXH8Hfc0m7sfarecUQNEbzx+slSAu5iI2NAkxViPQtz6etJYZWFH+7k6JbS/DbSOxDfIXqIIh6wtTRpDzzUr5lku3fyWspGbCGfRbtzck1q5qFqEO9pKjQULnSR+FBvWrrRaMhKTRUC0D/NKppq0c4dFabE7BWfZ3oA8HCeYRhbN/n1sTv9lDeMfxmQpT7YjSTxTkGmqaE2m2EZK62xyzCL+EJomH1iAXLjqOL1QMqM6cGEDLz3E+0wtVwkiMucpYd4EU9pPw6W/LezJn2fYKggD84/fcOnPvLqBP4A4BO8DPhoB9AXs8xDz7eV9ddnPTAVdGjvTo+WUosb+sr8FnuZ/QpqxqaLX3ljVeyVoWrLpBsV/aS5NjxUbK/rzOHzyxX2QtRcBlk1JNaq+iiGZFBh5HuxYDFUXtIu3fxyKRjQ0EVclZTsKK3nKNix5eOmTlMta/1zbxHQyYsWuCFpVIBN4bjL+GQSVHQstt52xmfVaN2gx6hRVi8UcV+bOtohxqG9DXoQrhFhXrcH/2WVifjWdSikK8lFzV4PK3LJYaGtM1+uVnbRwkmYmqFgCDa+kqWwQGJLxJ7iu1vKJ4SEk1u6LucfbTuAIU+syMFWXS/VHmsKTN29WB7r8x1/4+wUvOnoAuZuGu7ij+1BbTBHjPtRW8+i4wa3pU84QEfwgh6ETShn/+Q0xm49VAUhbxJUwynmnwqNh9VJD9PJlygdxJY1G0KW53H4OExq4LAWMM7cvoRvhPGgW7B3/A361QCNH//iOtXdXg2q6m2a07wPF6Nmjsco2vH5EnQjf1pAB8sFJswVxC1kmMNKF2khTpJSTrJWnQuqHgzJ0xDSy7w+HQ/NhfzodJ5+n+Vfp6eijcSzwT2yr3ESvGjbZ4NKdnilxCZOp52u4zccElYWkBSQ83civkXevT2j+M0O7FCc0It455a4CKMo3WwIneltlgc2ipxiMPbwnk5oncarDX6cpyvjA3s34zd6Fao6+whtd+qG29NjKwVX/Cdj63AdegpPpMPwfSwKCO67OwGiWh5zmpmMXLk6aNlhgthFte/DFKpE2dOCj1hCtzNLxoFlJhAGLwYCX5Dx40yquZuRS9FpUfTbqL5gcNP7ENwCCfcTfArAH43Dy7zVPG4vHxjjQdEDowFHean8MN9I5wyNWEcipu0jaA9pcEbAbkeF+Bf01RhGPaFkst94tgKZpuHVg6cZnzyHm2v/eZtksNK0cWTnr+21AlVXxkj5LaXHV4HcHEHYDArCHpTE4HYlQqiwWuLCraquy8CU0rXezjbYYiWKs5o+RGSv+MKb3nccVDxFIi7OqatGjwq9ui5poz6n5ZPiIiNtVRuUjgtJS7zS8tfwSqzIthbmM4yIZ8/1dFB9SrWVN8EUr9Fir40l7JtYEdUFl0gIzhI8mIWg8OGe+v3hlfUqDgMyLLR6oF9TKIzrm9frNgPND+vwvIz7ZXtSFQllpnVBaPtQXtUjaqqXw8JojpfY6x3844Fd0EW3+3UxRCHnKG2wca3WBkGlOm765c2EDeTFIVOkoF4CbwtP2bdh74EDL9MdttBRYYb/lrznEDKgRh4x3YKSzNecdex1M8IsXvHg5+2WYsrdcpBZvyMSoaQnhQgKUx03+rmj+j2BO0Cs8EPq+YlNB1cteY4iduTyyelB3o+v0YCVyrygHwwPGIPRZtPIQJ6QZJLtEBjiXnPTZhJGPwVTnszPIZdfXOadIDuTMeWnNNy5V8o/bKpaiZ17DJDAhvnXTKWMw1evHaGF82UF0FQk/FIeGvPXwnqU1GHAOREGbotGo2EQ6YF/gK6MRpZtIwL7im6iqQV7L6SoCjDPxZa11+ff9FKeulRbMbgKi8wRHq5HivRUjGsmtQFTGC4FbM5pAIzGHKDvETCL+E0mvczMrpzMNCj6fqsNOxoYs2L8LZm0W6qiRBpNlzvHaYTmMxSrgR2fCTfRzJPigc3dJAoQWaQz5TbqoGkeDBjgag1dwxF6LeSJphmcKxBYN6PvNKXMMQR/coVPEUwDNQAnv2/2WNXkN+mo2j4U37nqe3MtQXe70jzFAA1DJctXVXoxp/P5PWLYmTTETrQa8IZtVCmO1WZaPR4YZ01R/o8NUBNxzxEilYxmd50mrFe61n951M+KtBNbgGOWU09vF8eIz58PtDBDlr1H8KiOGQDb6faROshZYlQ6vY4W2r9kbXrxqC6dtH4N4UondaCTQzgmfGy91jXqfuJxKkHS3/SmqvwCk4KGJc0EUsvp9yhnQAY9igZHadJhxUFTpnadeM3HgHLnq06kvNqCA2cqtq3LRf3CnMpicO0hJaeCaWj/lH1MVdHurkipVVRuZPEYLFecdCri7f+EEeGQ9HweZxcUhFrACCNLoOWkuQrQ/PyEY9y5xVAiEk1m0/XSNn2X2fWwosF7Ks9vOWBhmI3c/3rL/E0ss6o8bwyVicWCNRDn5a9JOqJYPBWgIMBzKO9yFH9YsLqe9DN1gkgHVObnFRhF/MpTnlRwTkbcCRPZE3sWqMtoltF5WUYupUEbdat/Yc7pTX8BM/EuLA3TQv51Bz2cOgz0LlMIOTMEhGmUFGK0J3Rt/KyBxqtBUmCLXGyskR4yTIDRfBtWXMSgewJhu76dof7AGAIbeHRNWNC8e1CbftbYY5vNNM6m3SMb6mWHh3mPS2CEc7HYCo99r9KuvTWfHa1WHM/QYLXYbmV3qXh7hdBHRd0yK5OaKhGmPw7xZXVIRuFRj8GRos5xos95RY/MesXiw5sFvAWtqM/F6XgDLomhOemaO1xjL515yFlDWeupULMot+3HEPvQTBFClVAoMlNZSh3TBVGagZsOzVQ+MjI+Ok7H2qeTvpdwEoU7J6NQZNGNPY9aWUn78W093MBPtidiv9ANKnYhIz9J3IDwsPgULT+xVVNivKFxCdhMWkQlWp67GeLMBKMbbRN/2EYj4l2O8FumoEbryB+mIGuJeFJbhVnoEqVzBUN4RmDt4YGOy/aDDlc/CcJjGGV1FMwgMOA4caowhHtWAxykO1Xq+0L05I1lwijrS1/F4erBlmqA+ZaDexmA/yzBNFAqzyYDqUj8qtRwV45l4oAK6IlaMAI474puBgcfWO2ZpYGaqgD/E/mqQEo4CRcxHQTzHkXetTbFIVDdww3qUrrkkfmMvQwjJ84odzQOfPPE4J6M6OE0VFbwrAJXotqZvMWLb/HP+tQZ7nlBiDOZmDxieygLli1ZM536urQjkh/a0M9RHoS1wXwC7vG/nHFXoE/gjXcpCw8a44Ud2k8NdLEqzAxqQJY26fR0LAsphMuExJiJgKCtZoYs3lKSkixgdAsMUU/IkkAtQjsbxP+/OZuxrMMxAgs8zrCY9h9MuXs3PgXjXaCcRERS7zpOMniLCRs7kwxNZ8UO7jGlYezBhgzDodQESoEvPiF8S98xXU7GjoSIJy7yHdNT73v6N5mY5MDJciQETsRVsHXMATvOcLR7/MFUmtl2RQenyamJ9zrBJORdSeDwEN3PzTqkwHSVFQJOTgMS3fFLQBNcj0AQMryEj2EbgVYV+mI7fd9zMyf8dcKXcXfqcdEwJft89AdleGH/s/hHT2/DQC9RDK/J+riTRVg+k179uTVw1K03Y3AfmYl4bf/EjGMhz7HSmjmlOMa4Oixzxg+Gx4TLRsM7mjpIUyIQ8BLY7Ewy7pVFLoZqMwQiZ2mP5FACkNOS8d+XH6Ow4vmjuOJjcijYjUnmPVkxobeAFMCqeZEqDO1ZGIP6oJIKA5Eo6c4qnRISrPRmVsnB3bXnl2OvWCE68E26sEFF6QrUGUIc5YgwX5YsBQO+25ZEk5UAVbZBTPSrYw52cCvkh4NYxoI8991AVr5lEjPKjekuWek8woVkE/Q/0+sYA/nCnlFnxvudISQiyzvHOCe8Z3dvwVAHIKC9kROd8+dHragEmq9EemjrxYDgKEpBXNhqfU7Rs27KiknpFHGpY2NcwosOt/2TWVq1oFRlU659jfLgaHgtUkrrgGpSeHiqU4MEZj3LdaoFQFc8wPQOFeG/2hfVDYlkZsYVjdcEKZpPvnsl6tYMVqhu8/DgUhuSIuWVabV9BUbOEYaxkXJ9UzanxpAIVdQMwIAKt+AGTdsxEovSUvwUFmeb9l0p1zynd9KYQzhrGEL/LiVQxhez2fVNDQDHggejzhtUSCQIT/f9SMR3qNJltUJrSyg1zjOpz0+yB0swu1HOkOgl02kUJdwlGyEd1OHpB0mh1vojkyejmDnKq7FERKi0/7fp0S1lmW+Fz+hhSC6Nrm+q3YHLv/J4PjDPfSN2uPJ5DyrFcaYVIxJRG8MhU4BSIgMZk1+04kkbgKuIouAxqhlRYPf583KsXxTcgX7F7vth8mbps/LVPQIQFb41jvhOkrIJbhy9bmCkUUpEks2YvJ8q9+mvZ9JuiPbkgICgvDcDrZrBC8rBxaB3owX4jBzJtP658kNFlfcedUy77m9/yhgdtB9sr7+b05kJ4iebz6sNvNM+bqPQrAIIcCXObHe4SWp7UxLxoq2YuRHUcqLwVIhc4NMjcQipkyGzq33a/4qWgFKH2ryKqYRDqBvYAbRh/M9k4QeNS8oDZQ8uyb819QsTTyDFADyJQcynecbMFRHFCG4gd/IIKcqF+Vq/oiRt/1x45FpcCM1DY4wLkAZYYiW5fESupKrmIPMG3wh5ZfVoo3QnuRf+c4L+GqdBSipIKWoZxeiTaGdwXrvCHeZFr7a/HlfuRrrpArdr+yooZKXdudaoQ1dtTX4EypDQ4108VYxAxmorQCw4t0oggab65IaJjp9HtmVHls9WzA2Lci0QcXALUxAyY+HIVFaOTTKG4FRvw/3UIFtpjwkFmFD7V14zCZuu7wKN+GkICrpO4QY1GSmFkMDraSpcq2vVhlPK3wp2WM6K+Bbkf1J1So2daHULwCty1c7izIKY0N2bmfN68tkD1appDzUVr5e/vXCHgPxy3Lzny85BrpnUlYDQb+lBpZzQvl9jinUgiR+Sq/L4skkHJEoDY7j7XkdjSNhEHdAS1+YYvY5M0dNpBPd34wnV6Hl+ofZ1rUJ1txB3l2jrSGiXk2RR2CIe9asPOBGQcYfUpUSJb9vC407muoEAyWi/U4wrU2s2o3ZEvzSAAp+Fz/a3BPW8wMvcj8ikW4jELeu1Uh+axWNGnRNE11GIMEICUmE84jJ/rL0KFlBujGY2OGpm1UWw93DsPFYYr9P8Cur7P5ZfgMgvXj6q6TAIRujRrk2pGlsDVmALp/107xmVGXyhQsg7CDgLK0z0BEttvu4JKtnZlIdpekojt912YizfT/pYC1K95Nry1ggyfeLDKIc+52eY8UHNyBiYwqRZm10dp+TAoEDNh+zr/v3weJO9GGwr8wTDdby7sVsgOS5LpNbqccP2GmQ0DQzjbeHY4KKPD0qqKrRJOPNdaX/1C0eYBvMBTztVKqau19uM7bJY/dziD2p0zVMoV2nyo+7bJzDtY5tFs5/XloDndwa0qPnk/dBQgS5rsCWAtzocan08INmeX+nGJdeMFoJ5VjYQnjnle07IxD+qDznpGp49IgsEA2aWq6/DgCASEsPv6QOiuYo69gGpnKVd8emuYZHUimxTB2GGr4cSA140E5hb85edteHB1TCa8LiFUcJHY7mE4WgFa7cuksVzUvOWcWYJuYKVcgqkMVcKS/qPA36nHRLcWOcE6JDd+Bg5uz+8TwVMNHcQDiNfd50duGA92pSgCrklTTHwNHRD74QZ6NB2+l4zslInIbBp42WrSoq2TsOQcMPkHX1Mz3+IP7KVVhlVF68VOq8joK/M44Cijqd2PAlR17iQHPhsVSakJcAgotGQMZMm4W8aCeUZtjnN6CnXQp57JIAl10SFkuCpOvONqPnePybebPr8Vn1O4P0oZGR31tLf6K3qEqc7o8ysD0swWziXJDAh5r6Wxq79Orb9SCjMLZ06It2CRLbBh6kjQEWxkcRU0YhDuzhIBdPltapYZmY3HXw0LxdYUuCiLld3GPEcv+nXtiAi//Jjk4USp9RY2JsrS9L4uNYEH1nMoT2Dlp2yrorHw3Gc5hSd/t7xlTCDppiAkzonkG3ytAtORW+Oek0gYG9QmSJ6P/r7fjT6S6mbPo3ZVwr5HSWRNxeUUR1yB1BiUbv/DOlhkM&quot;,
+  &quot;usage&quot;: {
+    &quot;model&quot;: &quot;subq-savant-1.4&quot;,
+    &quot;prompt_tokens&quot;: 1849094,
+    &quot;cached_tokens&quot;: 0,
+    &quot;uncached_prompt_tokens&quot;: 1849094,
+    &quot;cache_hit_rate&quot;: 0.0,
+    &quot;completion_tokens&quot;: 10362,
+    &quot;reasoning_tokens&quot;: 5471,
+    &quot;latency_seconds&quot;: 164.82,
+    &quot;estimated_cost_usd&quot;: 0.19009,
+    &quot;dense_frontier_cost_usd&quot;: 5.7027,
+    &quot;savings_multiplier&quot;: 30.0,
+    &quot;session_id&quot;: &quot;ga-8a9cca697111f912e7e52dcc&quot;,
+    &quot;mock&quot;: false
+  },
+  &quot;rag_comparison&quot;: {
+    &quot;rag_config&quot;: {
+      &quot;retriever&quot;: &quot;Okapi BM25&quot;,
+      &quot;top_k&quot;: 16,
+      &quot;max_context_tokens&quot;: 24000,
+      &quot;total_chunks_indexed&quot;: 2980,
+      &quot;chunks_retrieved&quot;: 16
+    },
+    &quot;rag_visibility&quot;: {
+      &quot;tokens_seen&quot;: 9284,
+      &quot;files_seen&quot;: 4,
+      &quot;files_total&quot;: 282,
+      &quot;file_coverage_pct&quot;: 1.4,
+      &quot;commits_seen&quot;: 8,
+      &quot;commits_total&quot;: 397,
+      &quot;commit_coverage_pct&quot;: 2.0
+    },
+    &quot;savant_visibility&quot;: {
+      &quot;tokens_seen&quot;: 1797001,
+      &quot;files_seen&quot;: 282,
+      &quot;files_total&quot;: 282,
+      &quot;file_coverage_pct&quot;: 100.0,
+      &quot;commits_seen&quot;: 397,
+      &quot;commits_total&quot;: 397,
+      &quot;commit_coverage_pct&quot;: 100.0
+    },
+    &quot;findings_total&quot;: 6,
+    &quot;findings_recoverable_by_rag&quot;: 0,
+    &quot;findings_missed_by_rag&quot;: 6,
+    &quot;per_finding&quot;: [
+      {
+        &quot;finding_id&quot;: &quot;F1&quot;,
+        &quot;title&quot;: &quot;remove_unused_columns guard added to AsyncGRPO only, while AsyncDistillation lost the override it replaces&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;0/1&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      },
+      {
+        &quot;finding_id&quot;: &quot;F2&quot;,
+        &quot;title&quot;: &quot;sdft/ and sdpo/ ship duplicated loss_utils.py and teacher_sync.py modules&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;0/4&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      },
+      {
+        &quot;finding_id&quot;: &quot;F3&quot;,
+        &quot;title&quot;: &quot;compute_flops_per_token&#x27;s model_type allowlist is a ghost invariant: MFU silently disappears for supported models&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;0/1&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      },
+      {
+        &quot;finding_id&quot;: &quot;F4&quot;,
+        &quot;title&quot;: &quot;ServerDistillationTrainer duplicates the base&#x27;s JSD helpers, which the base already migrated away from&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;0/2&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      },
+      {
+        &quot;finding_id&quot;: &quot;F5&quot;,
+        &quot;title&quot;: &quot;End-of-turn stop-token plumbing is copy-pasted into 10+ trainers with divergent guards&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;0/8&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      },
+      {
+        &quot;finding_id&quot;: &quot;F6&quot;,
+        &quot;title&quot;: &quot;Chat-template identity matching by exact text keeps accumulating snapshots and a linear if-chain&quot;,
+        &quot;origin_commit_retrieved&quot;: false,
+        &quot;breaking_commit_retrieved&quot;: false,
+        &quot;affected_files_retrieved&quot;: &quot;1/2&quot;,
+        &quot;recoverable_by_rag&quot;: false
+      }
+    ]
+  }
+}</pre>
+    </details>
+  </section>
+</div>
+<script>
+function filterFindings(key, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.finding-card').forEach(card => {
+    if (key === 'all' || card.dataset.sev === key || card.dataset.cat === key) {
+      card.style.display = 'block';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+}
+</script>
+</body>
+</html>
